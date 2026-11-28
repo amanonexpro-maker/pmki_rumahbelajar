@@ -238,6 +238,13 @@ export async function getPublicArticleDetail(
       // Tipe 'article'
       const [mapped] = filterAndMapPublicNewsItems([rawPost]);
       if (mapped) {
+        const photos: GalleryPhoto[] = (rawPost.attachments ?? [])
+          .filter((att) => Boolean(att.signedUrl))
+          .map((att) => ({
+            url: att.signedUrl as string,
+            caption: att.caption?.trim() || mapped.title,
+          }));
+
         return {
           type: "article",
           title: mapped.title,
@@ -251,6 +258,7 @@ export async function getPublicArticleDetail(
           content: mapped.content,
           coverImage: mapped.coverSignedUrl,
           coverSignedUrl: mapped.coverSignedUrl,
+          photos,
           eventDate: mapped.eventDate,
           eventLocation: mapped.eventLocation,
         };

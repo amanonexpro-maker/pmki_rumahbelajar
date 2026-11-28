@@ -4,6 +4,7 @@ import type { SessionUser } from "@/server/auth/session";
 const {
   mockFindPublicationById,
   mockFindPublicationsByUnitIds,
+  mockFindPublicationAttachmentsByPublicationIds,
   mockUpdatePublicationContentById,
   mockUpdatePublicationStatusById,
   mockGetSignedMediaReadUrl,
@@ -13,6 +14,7 @@ const {
 } = vi.hoisted(() => ({
   mockFindPublicationById: vi.fn(),
   mockFindPublicationsByUnitIds: vi.fn(),
+  mockFindPublicationAttachmentsByPublicationIds: vi.fn(),
   mockUpdatePublicationContentById: vi.fn(),
   mockUpdatePublicationStatusById: vi.fn(),
   mockGetSignedMediaReadUrl: vi.fn(),
@@ -26,6 +28,9 @@ vi.mock("./repositories/publishing-repository", () => ({
   findPublicationBySlug: vi.fn(),
   findPublicationsByUnitIds: mockFindPublicationsByUnitIds,
   findPublishedPublicPosts: vi.fn(),
+  findPublicationAttachmentsByPublicationIds:
+    mockFindPublicationAttachmentsByPublicationIds,
+  replacePublicationAttachments: vi.fn().mockResolvedValue(undefined),
   insertPublication: vi.fn(),
   updatePublicationContentById: mockUpdatePublicationContentById,
   updatePublicationStatusById: mockUpdatePublicationStatusById,
@@ -115,6 +120,7 @@ function makePostRow(overrides: Record<string, unknown> = {}) {
 describe("Publishing Service — RBAC, Cover URL Fallback & Edit Draft", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFindPublicationAttachmentsByPublicationIds.mockResolvedValue([]);
   });
 
   it("allows APPROVER (with publication.publish only) to archive a PUBLISHED post", async () => {
@@ -246,6 +252,34 @@ describe("Publishing Service — RBAC, Cover URL Fallback & Edit Draft", () => {
     if (!conflictRes.success) {
       expect(conflictRes.error.code).toBe("RESOURCE_CONFLICT");
     }
+  });
+
+  it("blocks APPROVING a publication if any attached photo fails public eligibility check", async () => {
+    const ATT_MEDIA_ID = "01950000-0000-7000-8000-000000000901";
+    mockFindPublicationById.mockResolvedValueOnce(
+      makePostRow({ status: "PRIVACY_REVIEW", coverMediaId: null })
+    );
+    mockFindPublicationAttachmentsByPublicationIds.mockResolvedValueOnce([
+      {
+        id: "att-1",
+        publicationId: POST_ID,
+        mediaId: ATT_MEDIA_ID,
+        caption: "Anak-anak membaca bersama",
+        sortOrder: 0,
+      },
+    ]);
+    mockIsMediaAssetEligibleForPublic.mockResolvedValueOnce(false);
+
+    const res = await transitionPublicationStatus(reviewerUser, {
+      publicationId: POST_ID,
+      targetStatus: "APPROVED",
+    });
+
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      expect(res.error.code).toBe("POLICY_DENIED");
+    }
+    expect(mockUpdatePublicationStatusById).not.toHaveBeenCalled();
   });
 });
 

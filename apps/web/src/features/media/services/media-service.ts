@@ -1,6 +1,7 @@
 import { uuidv7 } from "uuidv7";
 import { recordAuditLog } from "@/features/audit";
 import { verifyAllStudentsHavePhotoVideoConsent } from "@/features/consent";
+import { getUserNamesByIds } from "@/features/identity";
 import { getHumanErrorMessage } from "@/lib/messages";
 import type { SessionUser } from "@/server/auth/session";
 import { fail, ok, type ActionResult } from "@/server/contracts/result";
@@ -29,9 +30,11 @@ import {
 } from "../repositories/media-repository";
 import {
   MEDIA_CATEGORY_LABELS,
+  MEDIA_PUBLIC_SCOPE_LABELS,
   type CreateUploadUrlResultDTO,
   type MediaAssetDTO,
   type MediaCategoryCode,
+  type MediaPublicScopeCode,
   type MediaWorkspaceSummaryDTO,
 } from "../types/media-types";
 import {
@@ -202,6 +205,7 @@ export async function reviewMediaAssetPrivacy(
     mediaId: string;
     privacyReviewed: boolean;
     eligibleForPublic: boolean;
+    publicScope: MediaPublicScopeCode;
   }>
 > {
   const parsed = reviewMediaAssetSchema.safeParse(rawInput);
@@ -227,11 +231,16 @@ export async function reviewMediaAssetPrivacy(
   );
   if (!authz.success) return authz;
 
+  const resolvedScope: MediaPublicScopeCode =
+    parsed.data.publicScope ??
+    (parsed.data.eligibleForPublic ? "GALLERY_AND_PUBLICATION" : "INTERNAL");
+  const eligibleForPublic = resolvedScope !== "INTERNAL";
+
   const effectiveSubjectIds =
     parsed.data.subjectStudentIds ?? asset.subjectStudentIds ?? [];
 
-  // Consent enforcement: if marking eligibleForPublic=true with subject students, all must have GRANTED photo/video consent
-  if (parsed.data.eligibleForPublic && effectiveSubjectIds.length > 0) {
+  // Consent enforcement: if marking public-eligible with subject students, all must have GRANTED photo/video consent
+  if (eligibleForPublic && effectiveSubjectIds.length > 0) {
     const consentCheck =
       await verifyAllStudentsHavePhotoVideoConsent(effectiveSubjectIds);
     if (!consentCheck.allowed) {
@@ -245,8 +254,19 @@ export async function reviewMediaAssetPrivacy(
   const updated = await updateMediaAssetPrivacyStatus({
     mediaId: asset.id,
     privacyReviewed: true,
-    eligibleForPublic: parsed.data.eligibleForPublic,
+    eligibleForPublic,
+    publicScope: resolvedScope,
     reviewerId: user?.id ?? null,
+    title: parsed.data.title,
+    description:
+      parsed.data.description !== undefined
+        ? parsed.data.description?.trim() || null
+        : undefined,
+    category: parsed.data.category,
+    capturedDate:
+      parsed.data.capturedDate !== undefined
+        ? parsed.data.capturedDate || null
+        : undefined,
     subjectStudentIds: parsed.data.subjectStudentIds,
   });
 
@@ -261,12 +281,16 @@ export async function reviewMediaAssetPrivacy(
     action: "MediaPrivacyReviewed",
     entityType: "media_asset",
     entityId: asset.id,
-    description: updated.eligibleForPublic
-      ? `Menyetujui dokumentasi "${asset.title}" sebagai layak tayang di publik setelah tinjauan privasi.`
-      : `Menetapkan dokumentasi "${asset.title}" hanya untuk arsip internal (tidak layak publik).`,
+    description:
+      resolvedScope === "INTERNAL"
+        ? `Menetapkan dokumentasi "${updated.title}" sebagai ${MEDIA_PUBLIC_SCOPE_LABELS.INTERNAL}.`
+        : `Menyetujui dokumentasi "${updated.title}" (${MEDIA_PUBLIC_SCOPE_LABELS[resolvedScope]}) setelah tinjauan privasi.`,
     metadata: {
       privacyReviewed: updated.privacyReviewed,
       eligibleForPublic: updated.eligibleForPublic,
+      publicScope: resolvedScope,
+      previousTitle: asset.title,
+      updatedTitle: updated.title,
       reviewNotes: parsed.data.reviewNotes ?? null,
       subjectStudentIds: parsed.data.subjectStudentIds ?? [],
     },
@@ -276,6 +300,7 @@ export async function reviewMediaAssetPrivacy(
     mediaId: updated.id,
     privacyReviewed: updated.privacyReviewed,
     eligibleForPublic: updated.eligibleForPublic,
+    publicScope: resolvedScope,
   });
 }
 
@@ -341,6 +366,7 @@ export async function getSignedMediaReadUrl(
           mediaId: asset.id,
           privacyReviewed: asset.privacyReviewed,
           eligibleForPublic: false,
+          publicScope: "INTERNAL",
           reviewerId: user?.id ?? asset.reviewedBy,
         });
       }
@@ -410,6 +436,7 @@ export async function isMediaAssetEligibleForPublic(
         mediaId: asset.id,
         privacyReviewed: asset.privacyReviewed,
         eligibleForPublic: false,
+        publicScope: "INTERNAL",
         reviewerId: asset.reviewedBy,
       });
       return false;
@@ -448,6 +475,16 @@ export async function listMediaAssetsForWorkspace(
       (row.description ?? "").toLowerCase().includes(searchLower)
   );
 
+  const userIds = Array.from(
+    new Set(
+      filteredRows
+        .flatMap((row) => [row.createdBy, row.reviewedBy])
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const userNameMap =
+    userIds.length > 0 ? await getUserNamesByIds(userIds) : new Map();
+
   const items: MediaAssetDTO[] = await Promise.all(
     filteredRows.map(async (row) => {
       const cat = row.category as MediaCategoryCode;
@@ -465,10 +502,19 @@ export async function listMediaAssetsForWorkspace(
         categoryLabel: MEDIA_CATEGORY_LABELS[cat] ?? cat,
         privacyReviewed: row.privacyReviewed,
         eligibleForPublic: row.eligibleForPublic,
+        publicScope:
+          (row.publicScope as MediaPublicScopeCode | undefined) ??
+          (row.eligibleForPublic ? "GALLERY_AND_PUBLICATION" : "INTERNAL"),
         reviewedBy: row.reviewedBy,
+        reviewedByName: row.reviewedBy
+          ? (userNameMap.get(row.reviewedBy) ?? null)
+          : null,
         reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
         capturedDate: row.capturedDate,
         uploadedBy: row.createdBy,
+        uploadedByName: row.createdBy
+          ? (userNameMap.get(row.createdBy) ?? null)
+          : null,
         subjectStudentIds: row.subjectStudentIds ?? [],
         createdAt: row.createdAt.toISOString(),
         signedReadUrl,
@@ -480,17 +526,9 @@ export async function listMediaAssetsForWorkspace(
   return ok(items);
 }
 
-/**
- * Public Gallery Query (`04 §19`, `11 §15`, ADR-13 D-23, D-29).
- * ONLY returns media assets where `privacyReviewed === true && eligibleForPublic === true`.
- * Unreviewed or internal media assets are physically excluded at the SQL query level.
- * Live-verifies persisted `subjectStudentIds` photo/video consent and auto-demotes revoked assets.
- * Generates server-side signed read URLs with TTL > page cache revalidate window.
- */
-export async function listPublicGalleryMedia(
-  serviceUnitId?: string
+async function mapEligibleMediaRows(
+  rows: Awaited<ReturnType<typeof findPublicEligibleMediaAssets>>
 ): Promise<MediaAssetDTO[]> {
-  const rows = await findPublicEligibleMediaAssets(serviceUnitId);
   const ttlSeconds = getMediaSignedUrlTtlSeconds();
 
   const resolved = await Promise.all(
@@ -504,6 +542,7 @@ export async function listPublicGalleryMedia(
             mediaId: row.id,
             privacyReviewed: row.privacyReviewed,
             eligibleForPublic: false,
+            publicScope: "INTERNAL",
             reviewerId: row.reviewedBy,
           });
           return null;
@@ -526,6 +565,9 @@ export async function listPublicGalleryMedia(
         categoryLabel: MEDIA_CATEGORY_LABELS[cat] ?? cat,
         privacyReviewed: row.privacyReviewed,
         eligibleForPublic: row.eligibleForPublic,
+        publicScope:
+          (row.publicScope as MediaPublicScopeCode | undefined) ??
+          "GALLERY_AND_PUBLICATION",
         reviewedBy: row.reviewedBy,
         reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
         capturedDate: row.capturedDate,
@@ -539,6 +581,32 @@ export async function listPublicGalleryMedia(
   );
 
   return resolved.filter((item): item is MediaAssetDTO => item !== null);
+}
+
+/**
+ * Public Gallery Query (`04 §19`, `11 §15`, ADR-13 D-23, D-29).
+ * ONLY returns media assets with `publicScope === "GALLERY_AND_PUBLICATION"`.
+ */
+export async function listPublicGalleryMedia(
+  serviceUnitId?: string
+): Promise<MediaAssetDTO[]> {
+  const rows = await findPublicEligibleMediaAssets(serviceUnitId, {
+    forPublication: false,
+  });
+  return mapEligibleMediaRows(rows);
+}
+
+/**
+ * Publishing Media Picker Query.
+ * Returns media assets eligible for editorial publications (`PUBLICATION_ONLY` + `GALLERY_AND_PUBLICATION`).
+ */
+export async function listMediaEligibleForPublication(
+  serviceUnitId?: string
+): Promise<MediaAssetDTO[]> {
+  const rows = await findPublicEligibleMediaAssets(serviceUnitId, {
+    forPublication: true,
+  });
+  return mapEligibleMediaRows(rows);
 }
 
 export async function countUnreviewedMediaForDashboard(

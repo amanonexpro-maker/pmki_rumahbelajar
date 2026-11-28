@@ -28,7 +28,8 @@ const CATEGORY_OPTIONS = [
 const ELIGIBILITY_OPTIONS = [
   { value: "ALL", label: "Semua status tinjauan" },
   { value: "UNREVIEWED", label: "Menunggu tinjauan privasi" },
-  { value: "PUBLIC", label: "Layak tayang di publik" },
+  { value: "GALLERY_AND_PUBLICATION", label: "Galeri & Publikasi" },
+  { value: "PUBLICATION_ONLY", label: "Hanya untuk Publikasi" },
   { value: "INTERNAL", label: "Hanya arsip internal" },
 ] as const;
 

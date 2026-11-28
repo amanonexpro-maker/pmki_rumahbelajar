@@ -13,6 +13,7 @@ export {
   getSignedMediaReadUrl,
   isMediaAssetEligibleForPublic,
   listMediaAssetsForWorkspace,
+  listMediaEligibleForPublication,
   listPublicGalleryMedia,
   reviewMediaAssetPrivacy,
 } from "./services/media-service";
@@ -42,6 +43,7 @@ export {
   createUploadUrlSchema,
   MAX_MEDIA_FILE_SIZE_BYTES,
   MEDIA_CATEGORY_VALUES,
+  MEDIA_PUBLIC_SCOPE_VALUES,
   reviewMediaAssetSchema,
   type ArchiveMediaAssetInput,
   type ConfirmMediaUploadInput,
@@ -51,9 +53,11 @@ export {
 
 export {
   MEDIA_CATEGORY_LABELS,
+  MEDIA_PUBLIC_SCOPE_LABELS,
   type CreateUploadUrlResultDTO,
   type MediaAssetDTO,
   type MediaCategoryCode,
+  type MediaPublicScopeCode,
   type MediaStudentOptionDTO,
   type MediaWorkspaceSummaryDTO,
 } from "./types/media-types";

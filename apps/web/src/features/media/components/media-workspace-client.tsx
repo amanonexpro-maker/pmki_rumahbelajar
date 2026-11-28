@@ -25,6 +25,7 @@ import type {
 } from "../types/media-types";
 import type { MediaReviewFormValues } from "../validators/media-validator";
 import { MediaCard } from "./media-card";
+import { MediaDetailSheet } from "./media-detail-sheet";
 import { MediaFilterBar } from "./media-filter-bar";
 
 const MEDIA_PAGE_SIZE = 12;
@@ -180,7 +181,12 @@ function useMediaWorkspaceActions({
         try {
           const res = await reviewMediaAssetPrivacyAction({
             mediaId: asset.id,
-            eligibleForPublic: values.eligibleForPublic,
+            publicScope: values.publicScope,
+            eligibleForPublic: values.publicScope !== "INTERNAL",
+            title: values.title,
+            description: values.description?.trim() || null,
+            category: values.category,
+            capturedDate: values.capturedDate || null,
             reviewNotes: values.reviewNotes?.trim() || null,
             subjectStudentIds: values.subjectStudentIds,
           });
@@ -273,9 +279,14 @@ function MediaPaginationControls({
 function MediaWorkspaceDialogs({
   uploadOpen,
   setUploadOpen,
+  previewingAsset,
+  setPreviewingAsset,
   reviewingAsset,
   setReviewingAsset,
   studentOptions,
+  currentUserId,
+  canCreate,
+  canReview,
   reviewPending,
   onUploadSuccess,
   onArchive,
@@ -283,9 +294,14 @@ function MediaWorkspaceDialogs({
 }: {
   uploadOpen: boolean;
   setUploadOpen: (open: boolean) => void;
+  previewingAsset: MediaAssetDTO | null;
+  setPreviewingAsset: (asset: MediaAssetDTO | null) => void;
   reviewingAsset: MediaAssetDTO | null;
   setReviewingAsset: (asset: MediaAssetDTO | null) => void;
   studentOptions: MediaStudentOptionDTO[];
+  currentUserId: string;
+  canCreate: boolean;
+  canReview: boolean;
   reviewPending: boolean;
   onUploadSuccess: () => void;
   onArchive: (asset: MediaAssetDTO) => Promise<void>;
@@ -296,6 +312,18 @@ function MediaWorkspaceDialogs({
 }) {
   return (
     <>
+      <MediaDetailSheet
+        asset={previewingAsset}
+        studentOptions={studentOptions}
+        currentUserId={currentUserId}
+        canCreate={canCreate}
+        canReview={canReview}
+        pending={reviewPending}
+        onClose={() => setPreviewingAsset(null)}
+        onStartReview={(target) => setReviewingAsset(target)}
+        onArchive={onArchive}
+      />
+
       {uploadOpen && (
         <MediaUploadDialog
           open={uploadOpen}
@@ -341,6 +369,71 @@ function resolveMediaSummary(
   );
 }
 
+function MediaGridSection({
+  paginatedAssets,
+  focusedAssetId,
+  currentUserId,
+  canCreate,
+  canReview,
+  inlineErrors,
+  reviewPending,
+  safePage,
+  totalPages,
+  onFocus,
+  onPreview,
+  onQuickApprove,
+  onReview,
+  onArchive,
+  onPageChange,
+}: {
+  paginatedAssets: MediaAssetDTO[];
+  focusedAssetId: string | null;
+  currentUserId: string;
+  canCreate: boolean;
+  canReview: boolean;
+  inlineErrors: Record<string, string>;
+  reviewPending: boolean;
+  safePage: number;
+  totalPages: number;
+  onFocus: (id: string) => void;
+  onPreview: (asset: MediaAssetDTO) => void;
+  onQuickApprove: (asset: MediaAssetDTO) => void;
+  onReview: (asset: MediaAssetDTO) => void;
+  onArchive: (asset: MediaAssetDTO) => void;
+  onPageChange: (nextPage: number) => void;
+}) {
+  return (
+    <>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {paginatedAssets.map((asset, idx) => (
+          <MediaCard
+            key={asset.id}
+            asset={asset}
+            isFocused={focusedAssetId === asset.id}
+            isOwnUpload={asset.uploadedBy === currentUserId}
+            canCreate={canCreate}
+            canReview={canReview}
+            cardError={inlineErrors[asset.id]}
+            reviewPending={reviewPending}
+            priority={idx < 2}
+            onFocus={onFocus}
+            onPreview={onPreview}
+            onQuickApprove={onQuickApprove}
+            onReview={onReview}
+            onArchive={onArchive}
+          />
+        ))}
+      </div>
+
+      <MediaPaginationControls
+        safePage={safePage}
+        totalPages={totalPages}
+        onPageChange={onPageChange}
+      />
+    </>
+  );
+}
+
 export function MediaWorkspaceClient({
   assets,
   summary,
@@ -356,6 +449,8 @@ export function MediaWorkspaceClient({
   const { updateQuery: updateUrl, pathname, router } = useUrlQueryParams();
 
   const [uploadOpen, setUploadOpen] = React.useState(false);
+  const [previewingAsset, setPreviewingAsset] =
+    React.useState<MediaAssetDTO | null>(null);
   const [reviewingAsset, setReviewingAsset] =
     React.useState<MediaAssetDTO | null>(null);
   const [reviewPending, setReviewPending] = React.useState(false);
@@ -503,41 +598,36 @@ export function MediaWorkspaceClient({
           }
         />
       ) : (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {paginatedAssets.map((asset, idx) => (
-              <MediaCard
-                key={asset.id}
-                asset={asset}
-                isFocused={focusedAssetId === asset.id}
-                isOwnUpload={asset.uploadedBy === currentUserId}
-                canCreate={canCreate}
-                canReview={canReview}
-                cardError={inlineErrors[asset.id]}
-                reviewPending={reviewPending}
-                priority={idx < 2}
-                onFocus={setFocusedAssetId}
-                onQuickApprove={(target) => void handleQuickApprove(target)}
-                onReview={setReviewingAsset}
-                onArchive={(target) => void handleArchiveAsset(target)}
-              />
-            ))}
-          </div>
-
-          <MediaPaginationControls
-            safePage={safePage}
-            totalPages={totalPages}
-            onPageChange={(nextPage) => updateUrl({ page: String(nextPage) })}
-          />
-        </>
+        <MediaGridSection
+          paginatedAssets={paginatedAssets}
+          focusedAssetId={focusedAssetId}
+          currentUserId={currentUserId}
+          canCreate={canCreate}
+          canReview={canReview}
+          inlineErrors={inlineErrors}
+          reviewPending={reviewPending}
+          safePage={safePage}
+          totalPages={totalPages}
+          onFocus={setFocusedAssetId}
+          onPreview={setPreviewingAsset}
+          onQuickApprove={(target) => void handleQuickApprove(target)}
+          onReview={setReviewingAsset}
+          onArchive={(target) => void handleArchiveAsset(target)}
+          onPageChange={(nextPage) => updateUrl({ page: String(nextPage) })}
+        />
       )}
 
       <MediaWorkspaceDialogs
         uploadOpen={uploadOpen}
         setUploadOpen={setUploadOpen}
+        previewingAsset={previewingAsset}
+        setPreviewingAsset={setPreviewingAsset}
         reviewingAsset={reviewingAsset}
         setReviewingAsset={setReviewingAsset}
         studentOptions={studentOptions}
+        currentUserId={currentUserId}
+        canCreate={canCreate}
+        canReview={canReview}
         reviewPending={reviewPending}
         onUploadSuccess={() => {
           setFeedback({

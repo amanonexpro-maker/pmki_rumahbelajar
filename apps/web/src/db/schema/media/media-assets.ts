@@ -12,6 +12,7 @@ import {
   archiveColumns,
   auditColumns,
   mediaCategoryEnum,
+  mediaPublicScopeEnum,
   newId,
 } from "../_shared";
 import { organizations } from "../organization/organizations";
@@ -36,6 +37,9 @@ export const mediaAssets = pgTable(
     category: mediaCategoryEnum("category").notNull(),
     privacyReviewed: boolean("privacy_reviewed").notNull().default(false),
     eligibleForPublic: boolean("eligible_for_public").notNull().default(false),
+    publicScope: mediaPublicScopeEnum("public_scope")
+      .notNull()
+      .default("INTERNAL"),
     reviewedBy: uuid("reviewed_by").references(() => users.id, {
       onDelete: "set null",
     }),

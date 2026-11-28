@@ -15,6 +15,20 @@ export const PUBLICATION_STATUS_VALUES = [
   "ARCHIVED",
 ] as const;
 
+export const publicationAttachmentInputSchema = z.object({
+  mediaId: z.string().uuid("ID foto sisipan tidak valid."),
+  caption: z
+    .string()
+    .trim()
+    .max(240, "Keterangan foto maksimal 240 karakter.")
+    .optional()
+    .nullable(),
+});
+
+export type PublicationAttachmentInput = z.infer<
+  typeof publicationAttachmentInputSchema
+>;
+
 export const createPublicationSchema = z.object({
   serviceUnitId: z.string().uuid().optional(),
   title: z
@@ -36,6 +50,7 @@ export const createPublicationSchema = z.object({
     .trim()
     .min(20, "Tuliskan isi konten publikasi (minimal 20 karakter)."),
   coverMediaId: z.string().uuid().optional().nullable(),
+  attachments: z.array(publicationAttachmentInputSchema).max(12).optional(),
   eventDate: z
     .string()
     .trim()
@@ -67,6 +82,7 @@ export const createPublicationFormSchema = z.object({
     .trim()
     .min(20, "Tuliskan isi konten publikasi (minimal 20 karakter)."),
   coverMediaId: z.string().optional(),
+  attachments: z.array(publicationAttachmentInputSchema).max(12).optional(),
 });
 
 export type CreatePublicationFormValues = z.infer<
@@ -94,6 +110,7 @@ export const updatePublicationDraftSchema = z.object({
     .trim()
     .min(20, "Tuliskan isi konten publikasi (minimal 20 karakter)."),
   coverMediaId: z.string().uuid().optional().nullable(),
+  attachments: z.array(publicationAttachmentInputSchema).max(12).optional(),
   eventDate: z
     .string()
     .trim()

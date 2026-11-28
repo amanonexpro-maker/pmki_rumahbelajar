@@ -196,6 +196,7 @@ function usePublishingActions({
                   excerpt: values.excerpt?.trim() || null,
                   content: values.content,
                   coverMediaId: values.coverMediaId || null,
+                  attachments: values.attachments ?? [],
                 })
               : await createPublicationDraftAction({
                   title: values.title,
@@ -203,6 +204,7 @@ function usePublishingActions({
                   excerpt: values.excerpt?.trim() || null,
                   content: values.content,
                   coverMediaId: values.coverMediaId || null,
+                  attachments: values.attachments ?? [],
                 });
 
             if (!res.success) {

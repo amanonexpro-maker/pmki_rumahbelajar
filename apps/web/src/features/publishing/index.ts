@@ -40,15 +40,18 @@ export {
   createPublicationSchema,
   PUBLICATION_CATEGORY_VALUES,
   PUBLICATION_STATUS_VALUES,
+  publicationAttachmentInputSchema,
   transitionPublicationStatusSchema,
   updatePublicationDraftSchema,
   type CreatePublicationInput,
+  type PublicationAttachmentInput,
   type TransitionPublicationStatusInput,
   type UpdatePublicationDraftInput,
 } from "./validators/publishing-validator";
 
 export {
   PUBLICATION_CATEGORY_LABELS,
+  type PublicationAttachmentDTO,
   type PublicationCategoryCode,
   type PublicationDTO,
   type PublishingWorkspaceSummaryDTO,

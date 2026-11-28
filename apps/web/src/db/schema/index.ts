@@ -28,5 +28,6 @@ export * from "./media/media-assets";
 export * from "./governance/reports";
 export * from "./governance/report-workflow-logs";
 export * from "./publishing/publications";
+export * from "./publishing/publication-media";
 export * from "./audit/audit-logs";
 export * from "./platform/sync-operations";

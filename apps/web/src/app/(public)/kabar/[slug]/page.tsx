@@ -106,6 +106,136 @@ export async function generateMetadata({
  * 2. 'gallery_album': Merender layout galeri dokumentasi (Breadcrumb -> Header Narasi -> Grid Foto Responsif -> Enhanced Lightbox -> Share).
  * Sesuai Design Identity §7 (Narrative Flow), §9 (Visual Restraint), UI-UX §15, §30.
  */
+function KabarGalleryAlbumView({
+  content,
+  waShareUrl,
+}: {
+  content: Extract<PublicContent, { type: "gallery_album" }>;
+  waShareUrl: string;
+}) {
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
+      <PublicNavbar activeSection="kabar" />
+
+      <main className="flex-1 py-8 sm:py-12">
+        <article className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-2 text-xs text-muted-foreground"
+          >
+            <Link
+              href="/"
+              className="hover:text-primary transition-colors focus-ring rounded-xs"
+            >
+              Beranda
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link
+              href="/kabar?tab=galeri"
+              className="hover:text-primary transition-colors focus-ring rounded-xs"
+            >
+              Kabar Griya Asih
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="text-secondary-foreground font-medium truncate max-w-[180px] sm:max-w-xs">
+              Dokumentasi Kegiatan
+            </span>
+          </nav>
+
+          <div>
+            <Link
+              href="/kabar?tab=galeri"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline focus-ring rounded-control"
+            >
+              <ArrowLeft aria-hidden="true" className="w-4 h-4 shrink-0" />
+              <span>Kembali ke Kabar Griya Asih</span>
+            </Link>
+          </div>
+
+          <header className="space-y-4 text-left">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="rounded-pill px-3 py-1 text-xs font-semibold uppercase tracking-wider bg-success-soft text-success shadow-xs">
+                {content.categoryLabel || "DOKUMENTASI KEGIATAN"}
+              </span>
+              <span className="text-xs text-muted-foreground flex items-center gap-1 font-mono tabular-nums">
+                <Calendar
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 text-primary shrink-0"
+                />
+                <span>{formatToIndonesianStandard(content.date)}</span>
+              </span>
+            </div>
+
+            <h1 className="font-sans text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-foreground leading-snug">
+              {content.title}
+            </h1>
+
+            <div className="flex items-center gap-2 text-xs text-secondary-foreground pt-1">
+              <User
+                aria-hidden="true"
+                className="w-3.5 h-3.5 text-muted-foreground shrink-0"
+              />
+              <span>
+                Dokumentasi oleh:{" "}
+                <strong className="font-semibold text-foreground">
+                  {content.author}
+                </strong>
+              </span>
+            </div>
+
+            <p className="text-sm sm:text-base leading-relaxed text-secondary-foreground pt-2 max-w-3xl">
+              {content.description}
+            </p>
+          </header>
+
+          <section aria-labelledby="album-grid-heading" className="pt-2">
+            <h2 id="album-grid-heading" className="sr-only">
+              Koleksi Foto {content.title}
+            </h2>
+            <GalleryAlbumGrid
+              photos={content.photos}
+              albumTitle={content.title}
+              isDegraded={content.isDegraded}
+              isEmptyLegitimate={content.isEmptyLegitimate}
+            />
+          </section>
+
+          <div className="p-3.5 rounded-card bg-surface-subtle border border-border text-[11px] text-muted-foreground leading-relaxed flex items-center gap-2">
+            <ShieldCheck
+              aria-hidden="true"
+              className="w-4 h-4 text-primary shrink-0"
+            />
+            <span>
+              Seluruh foto dokumentasi kegiatan ini telah mendapatkan
+              persetujuan wali peserta didik dan melalui tinjauan privasi
+              pengurus Rumah Belajar Griya Asih Lawang.
+            </span>
+          </div>
+
+          <footer className="pt-4 pb-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-t border-border">
+            <a
+              href={waShareUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary text-primary-foreground font-medium text-xs px-5 py-2.5 shadow-xs hover:bg-primary-hover focus-ring transition-colors"
+            >
+              <Share2 aria-hidden="true" className="w-4 h-4 shrink-0" />
+              <span>Bagikan Album Ini</span>
+            </a>
+
+            <Link
+              href="/kontak"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-surface border border-border text-foreground hover:bg-surface-subtle font-medium text-xs px-5 py-2.5 focus-ring transition-colors"
+            >
+              <span>Ada pertanyaan seputar kegiatan ini? Hubungi kami</span>
+            </Link>
+          </footer>
+        </article>
+      </main>
+    </div>
+  );
+}
+
 async function KabarDetailContent({ slug }: { slug: string }) {
   "use cache";
   cacheLife("hours");
@@ -127,121 +257,8 @@ async function KabarDetailContent({ slug }: { slug: string }) {
     generateWaShareText(content, canonicalUrl)
   )}`;
 
-  // ==========================================
-  // MODE 1: DOKUMENTASI GALERI (gallery_album)
-  // ==========================================
   if (content.type === "gallery_album") {
-
-    return (
-      <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
-        <PublicNavbar activeSection="kabar" />
-
-        <main className="flex-1 py-8 sm:py-12">
-          <article className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            {/* 1. Breadcrumb & Back Navigation */}
-            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Link
-                href="/"
-                className="hover:text-primary transition-colors focus-ring rounded-xs"
-              >
-                Beranda
-              </Link>
-              <span aria-hidden="true">/</span>
-              <Link
-                href="/kabar?tab=galeri"
-                className="hover:text-primary transition-colors focus-ring rounded-xs"
-              >
-                Kabar Griya Asih
-              </Link>
-              <span aria-hidden="true">/</span>
-              <span className="text-secondary-foreground font-medium truncate max-w-[180px] sm:max-w-xs">
-                Dokumentasi Kegiatan
-              </span>
-            </nav>
-
-            <div>
-              <Link
-                href="/kabar?tab=galeri"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline focus-ring rounded-control"
-              >
-                <ArrowLeft aria-hidden="true" className="w-4 h-4 shrink-0" />
-                <span>Kembali ke Kabar Griya Asih</span>
-              </Link>
-            </div>
-
-            {/* 2. Header Album & Narasi */}
-            <header className="space-y-4 text-left">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="rounded-pill px-3 py-1 text-xs font-semibold uppercase tracking-wider bg-success-soft text-success shadow-xs">
-                  {content.categoryLabel || "DOKUMENTASI KEGIATAN"}
-                </span>
-                <span className="text-xs text-muted-foreground flex items-center gap-1 font-mono tabular-nums">
-                  <Calendar aria-hidden="true" className="w-3.5 h-3.5 text-primary shrink-0" />
-                  <span>{formatToIndonesianStandard(content.date)}</span>
-                </span>
-              </div>
-
-              <h1 className="font-sans text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-foreground leading-snug">
-                {content.title}
-              </h1>
-
-              <div className="flex items-center gap-2 text-xs text-secondary-foreground pt-1">
-                <User aria-hidden="true" className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                <span>
-                  Dokumentasi oleh: <strong className="font-semibold text-foreground">{content.author}</strong>
-                </span>
-              </div>
-
-              {/* Narasi Deskriptif Intro */}
-              <p className="text-sm sm:text-base leading-relaxed text-secondary-foreground pt-2 max-w-3xl">
-                {content.description}
-              </p>
-            </header>
-
-            {/* 3. Grid Foto Responsif (Click opens Enhanced Lightbox) */}
-            <section aria-labelledby="album-grid-heading" className="pt-2">
-              <h2 id="album-grid-heading" className="sr-only">
-                Koleksi Foto {content.title}
-              </h2>
-              <GalleryAlbumGrid
-                photos={content.photos}
-                albumTitle={content.title}
-                isDegraded={content.isDegraded}
-                isEmptyLegitimate={content.isEmptyLegitimate}
-              />
-            </section>
-
-            {/* 4. Privacy Notice */}
-            <div className="p-3.5 rounded-card bg-surface-subtle border border-border text-[11px] text-muted-foreground leading-relaxed flex items-center gap-2">
-              <ShieldCheck aria-hidden="true" className="w-4 h-4 text-primary shrink-0" />
-              <span>
-                Seluruh foto dokumentasi kegiatan ini telah mendapatkan persetujuan wali peserta didik dan melalui tinjauan privasi pengurus Rumah Belajar Griya Asih Lawang.
-              </span>
-            </div>
-
-            {/* 5. Action Footer */}
-            <footer className="pt-4 pb-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 border-t border-border">
-              <a
-                href={waShareUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-primary text-primary-foreground font-medium text-xs px-5 py-2.5 shadow-xs hover:bg-primary-hover focus-ring transition-colors"
-              >
-                <Share2 aria-hidden="true" className="w-4 h-4 shrink-0" />
-                <span>Bagikan Album Ini</span>
-              </a>
-
-              <Link
-                href="/kontak"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-surface border border-border text-foreground hover:bg-surface-subtle font-medium text-xs px-5 py-2.5 focus-ring transition-colors"
-              >
-                <span>Ada pertanyaan seputar kegiatan ini? Hubungi kami</span>
-              </Link>
-            </footer>
-          </article>
-        </main>
-      </div>
-    );
+    return <KabarGalleryAlbumView content={content} waShareUrl={waShareUrl} />;
   }
 
   // ==========================================
@@ -365,6 +382,25 @@ async function KabarDetailContent({ slug }: { slug: string }) {
               </p>
             ))}
           </section>
+
+          {/* 4b. Attached Activity Photos with Custom Captions */}
+          {content.photos && content.photos.length > 0 && (
+            <section
+              aria-labelledby="article-photos-heading"
+              className="space-y-4 border-b border-border pb-8"
+            >
+              <h2
+                id="article-photos-heading"
+                className="font-sans text-lg font-semibold text-foreground"
+              >
+                Dokumentasi Kegiatan
+              </h2>
+              <GalleryAlbumGrid
+                photos={content.photos}
+                albumTitle={content.title}
+              />
+            </section>
+          )}
 
           {/* 5. Share & Interaction Footer */}
           <footer className="pt-2 pb-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">

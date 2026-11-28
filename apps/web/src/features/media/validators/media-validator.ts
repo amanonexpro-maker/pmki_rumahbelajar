@@ -7,6 +7,12 @@ export const MEDIA_CATEGORY_VALUES = [
   "PENGURUS",
 ] as const;
 
+export const MEDIA_PUBLIC_SCOPE_VALUES = [
+  "INTERNAL",
+  "PUBLICATION_ONLY",
+  "GALLERY_AND_PUBLICATION",
+] as const;
+
 export const ALLOWED_MEDIA_MIME_TYPES = [
   "image/jpeg",
   "image/png",
@@ -72,7 +78,27 @@ export type ConfirmMediaUploadInput = z.infer<typeof confirmMediaUploadSchema>;
 
 export const reviewMediaAssetSchema = z.object({
   mediaId: z.string().uuid("ID dokumentasi tidak valid."),
-  eligibleForPublic: z.boolean(),
+  eligibleForPublic: z.boolean().optional(),
+  publicScope: z.enum(MEDIA_PUBLIC_SCOPE_VALUES).optional(),
+  title: z
+    .string()
+    .trim()
+    .min(3, "Masukkan judul dokumentasi (minimal 3 karakter).")
+    .max(160, "Judul dokumentasi maksimal 160 karakter.")
+    .optional(),
+  description: z
+    .string()
+    .trim()
+    .max(1000, "Keterangan dokumentasi maksimal 1000 karakter.")
+    .optional()
+    .nullable(),
+  category: z.enum(MEDIA_CATEGORY_VALUES).optional(),
+  capturedDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal kegiatan tidak valid.")
+    .optional()
+    .nullable(),
   subjectStudentIds: z.array(z.string().uuid()).optional(),
   reviewNotes: z.string().trim().max(500).optional().nullable(),
 });
@@ -85,8 +111,29 @@ export const archiveMediaAssetSchema = z.object({
 
 export type ArchiveMediaAssetInput = z.infer<typeof archiveMediaAssetSchema>;
 
-export const mediaReviewFormSchema = reviewMediaAssetSchema.omit({
-  mediaId: true,
+export const mediaReviewFormSchema = z.object({
+  publicScope: z.enum(MEDIA_PUBLIC_SCOPE_VALUES),
+  title: z
+    .string()
+    .trim()
+    .min(3, "Masukkan judul dokumentasi (minimal 3 karakter).")
+    .max(160, "Judul dokumentasi maksimal 160 karakter."),
+  description: z
+    .string()
+    .trim()
+    .max(1000, "Keterangan dokumentasi maksimal 1000 karakter.")
+    .optional(),
+  category: z.enum(MEDIA_CATEGORY_VALUES, {
+    message: "Pilih kategori dokumentasi.",
+  }),
+  capturedDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal kegiatan tidak valid.")
+    .optional()
+    .or(z.literal("")),
+  subjectStudentIds: z.array(z.string().uuid()).optional(),
+  reviewNotes: z.string().trim().max(500).optional().nullable(),
 });
 
 export type MediaReviewFormValues = z.infer<typeof mediaReviewFormSchema>;

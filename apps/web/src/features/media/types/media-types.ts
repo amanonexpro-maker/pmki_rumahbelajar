@@ -4,6 +4,17 @@ export type MediaCategoryCode =
   | "FASILITAS"
   | "PENGURUS";
 
+export type MediaPublicScopeCode =
+  | "INTERNAL"
+  | "PUBLICATION_ONLY"
+  | "GALLERY_AND_PUBLICATION";
+
+export const MEDIA_PUBLIC_SCOPE_LABELS: Record<MediaPublicScopeCode, string> = {
+  INTERNAL: "Hanya arsip internal",
+  PUBLICATION_ONLY: "Hanya untuk Publikasi",
+  GALLERY_AND_PUBLICATION: "Galeri & Publikasi",
+};
+
 export const MEDIA_CATEGORY_LABELS: Record<MediaCategoryCode, string> = {
   KEGIATAN: "Kegiatan belajar",
   ACARA: "Dokumentasi acara",
@@ -31,10 +42,13 @@ export interface MediaAssetDTO {
   categoryLabel: string;
   privacyReviewed: boolean;
   eligibleForPublic: boolean;
+  publicScope?: MediaPublicScopeCode;
   reviewedBy: string | null;
+  reviewedByName?: string | null;
   reviewedAt: string | null;
   capturedDate: string | null;
   uploadedBy: string | null;
+  uploadedByName?: string | null;
   subjectStudentIds?: string[];
   createdAt: string;
   signedReadUrl: string | null;

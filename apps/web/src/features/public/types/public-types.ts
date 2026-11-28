@@ -105,6 +105,7 @@ export interface ArticleContent {
   content: string;
   coverImage?: string;
   coverSignedUrl?: string;
+  photos?: GalleryPhoto[];
   eventDate?: string | null;
   eventLocation?: string | null;
 }

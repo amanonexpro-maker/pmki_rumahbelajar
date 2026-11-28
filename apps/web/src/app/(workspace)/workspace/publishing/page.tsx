@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { listPublicGalleryMedia } from "@/features/media";
+import { listMediaEligibleForPublication } from "@/features/media";
 import {
   canArchivePublication,
   getPublishingWorkspaceSummary,
@@ -42,7 +42,7 @@ export default async function WorkspacePublishingPage({
   const [listRes, summary, eligibleMedia] = await Promise.all([
     listPublicationsForWorkspace(session, { search, status }),
     getPublishingWorkspaceSummary(session),
-    listPublicGalleryMedia(primaryUnitId),
+    listMediaEligibleForPublication(primaryUnitId),
   ]);
 
   if (!listRes.success) {

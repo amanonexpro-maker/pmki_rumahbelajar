@@ -36,7 +36,9 @@ import {
   createPublicationFormSchema,
   PUBLICATION_CATEGORY_VALUES,
   type CreatePublicationFormValues,
+  type PublicationAttachmentInput,
 } from "../validators/publishing-validator";
+import { PublishingAttachmentsPicker } from "./publishing-attachments-picker";
 import { PublishingCoverPicker } from "./publishing-cover-picker";
 
 export interface PublishingCreateDialogProps {
@@ -56,6 +58,7 @@ const DEFAULT_VALUES: CreatePublicationFormValues = {
   excerpt: "",
   content: "",
   coverMediaId: "",
+  attachments: [],
 };
 
 function DraftRecoveryBanners({
@@ -146,7 +149,9 @@ function PublishingFormFields({
   errors,
   eligibleMedia,
   coverMediaId,
+  attachments,
   onSelectCover,
+  onChangeAttachments,
 }: {
   control: ReturnType<typeof useForm<CreatePublicationFormValues>>["control"];
   register: ReturnType<typeof useForm<CreatePublicationFormValues>>["register"];
@@ -155,7 +160,9 @@ function PublishingFormFields({
   >["formState"]["errors"];
   eligibleMedia: MediaAssetDTO[];
   coverMediaId: string;
+  attachments: PublicationAttachmentInput[];
   onSelectCover: (id: string) => void;
+  onChangeAttachments: (next: PublicationAttachmentInput[]) => void;
 }) {
   return (
     <>
@@ -210,6 +217,12 @@ function PublishingFormFields({
         eligibleMedia={eligibleMedia}
         selectedMediaId={coverMediaId}
         onSelect={onSelectCover}
+      />
+
+      <PublishingAttachmentsPicker
+        eligibleMedia={eligibleMedia}
+        attachments={attachments}
+        onChange={onChangeAttachments}
       />
 
       <div className="space-y-1">
@@ -304,6 +317,10 @@ function PublishingCreateForm({
         excerpt: editingPublication.excerpt ?? "",
         content: editingPublication.content,
         coverMediaId: editingPublication.coverMediaId ?? "",
+        attachments: (editingPublication.attachments ?? []).map((att) => ({
+          mediaId: att.mediaId,
+          caption: att.caption ?? "",
+        })),
       }
     : initialDraft
       ? {
@@ -312,6 +329,7 @@ function PublishingCreateForm({
           excerpt: initialDraft.excerpt ?? "",
           content: initialDraft.content ?? "",
           coverMediaId: initialDraft.coverMediaId ?? "",
+          attachments: [],
         }
       : DEFAULT_VALUES;
 
@@ -329,6 +347,8 @@ function PublishingCreateForm({
 
   const watchedValues = useWatch({ control });
   const coverMediaId = watchedValues.coverMediaId ?? "";
+  const attachments = (watchedValues.attachments ??
+    []) as PublicationAttachmentInput[];
 
   React.useEffect(() => {
     if (isEditing) return;
@@ -423,7 +443,9 @@ function PublishingCreateForm({
             errors={errors}
             eligibleMedia={eligibleMedia}
             coverMediaId={coverMediaId}
+            attachments={attachments}
             onSelectCover={(id) => setValue("coverMediaId", id)}
+            onChangeAttachments={(next) => setValue("attachments", next)}
           />
         </DialogBody>
 

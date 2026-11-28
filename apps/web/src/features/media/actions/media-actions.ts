@@ -12,6 +12,7 @@ import {
 import type {
   CreateUploadUrlResultDTO,
   MediaAssetDTO,
+  MediaPublicScopeCode,
 } from "../types/media-types";
 
 /**
@@ -46,6 +47,7 @@ export async function reviewMediaAssetPrivacyAction(
     mediaId: string;
     privacyReviewed: boolean;
     eligibleForPublic: boolean;
+    publicScope: MediaPublicScopeCode;
   }>
 > {
   const session = await getCurrentSession();

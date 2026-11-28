@@ -1,7 +1,10 @@
 import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { mediaAssets } from "@/db/schema";
-import type { MediaCategoryCode } from "../types/media-types";
+import type {
+  MediaCategoryCode,
+  MediaPublicScopeCode,
+} from "../types/media-types";
 
 /**
  * Media Domain Repository (11 §15, §24).
@@ -54,10 +57,17 @@ export async function findMediaAssetsByUnitIds(params: {
   if (params.eligibility === "PUBLIC") {
     conditions.push(eq(mediaAssets.privacyReviewed, true));
     conditions.push(eq(mediaAssets.eligibleForPublic, true));
+  } else if (params.eligibility === "GALLERY_AND_PUBLICATION") {
+    conditions.push(eq(mediaAssets.privacyReviewed, true));
+    conditions.push(eq(mediaAssets.publicScope, "GALLERY_AND_PUBLICATION"));
+  } else if (params.eligibility === "PUBLICATION_ONLY") {
+    conditions.push(eq(mediaAssets.privacyReviewed, true));
+    conditions.push(eq(mediaAssets.publicScope, "PUBLICATION_ONLY"));
   } else if (params.eligibility === "UNREVIEWED") {
     conditions.push(eq(mediaAssets.privacyReviewed, false));
   } else if (params.eligibility === "INTERNAL") {
-    conditions.push(eq(mediaAssets.eligibleForPublic, false));
+    conditions.push(eq(mediaAssets.privacyReviewed, true));
+    conditions.push(eq(mediaAssets.publicScope, "INTERNAL"));
   }
 
   return db
@@ -67,10 +77,19 @@ export async function findMediaAssetsByUnitIds(params: {
     .orderBy(desc(mediaAssets.createdAt));
 }
 
-export async function findPublicEligibleMediaAssets(serviceUnitId?: string) {
+export async function findPublicEligibleMediaAssets(
+  serviceUnitId?: string,
+  options?: { forPublication?: boolean }
+) {
   const conditions = [
     eq(mediaAssets.privacyReviewed, true),
     eq(mediaAssets.eligibleForPublic, true),
+    options?.forPublication
+      ? inArray(mediaAssets.publicScope, [
+        "PUBLICATION_ONLY",
+        "GALLERY_AND_PUBLICATION",
+      ])
+      : eq(mediaAssets.publicScope, "GALLERY_AND_PUBLICATION"),
     isNull(mediaAssets.archivedAt),
   ];
   if (serviceUnitId) {
@@ -111,6 +130,7 @@ export async function insertMediaAsset(params: {
       privacyReviewed: false,
       eligibleForPublic: false,
       capturedDate: params.capturedDate ?? null,
+      publicScope: "INTERNAL",
       subjectStudentIds: params.subjectStudentIds ?? [],
       createdBy: params.actorId,
       updatedBy: params.actorId,
@@ -123,16 +143,34 @@ export async function updateMediaAssetPrivacyStatus(params: {
   mediaId: string;
   privacyReviewed: boolean;
   eligibleForPublic: boolean;
+  publicScope?: MediaPublicScopeCode;
   reviewerId: string | null;
+  title?: string;
+  description?: string | null;
+  category?: MediaCategoryCode;
+  capturedDate?: string | null;
   subjectStudentIds?: string[];
 }) {
+  const resolvedScope: MediaPublicScopeCode =
+    params.publicScope ??
+    (params.eligibleForPublic ? "GALLERY_AND_PUBLICATION" : "INTERNAL");
+
   const [updated] = await db
     .update(mediaAssets)
     .set({
       privacyReviewed: params.privacyReviewed,
-      eligibleForPublic: params.eligibleForPublic,
+      eligibleForPublic: resolvedScope !== "INTERNAL",
+      publicScope: resolvedScope,
       reviewedBy: params.reviewerId,
       reviewedAt: params.privacyReviewed ? new Date() : null,
+      ...(params.title !== undefined ? { title: params.title } : {}),
+      ...(params.description !== undefined
+        ? { description: params.description }
+        : {}),
+      ...(params.category !== undefined ? { category: params.category } : {}),
+      ...(params.capturedDate !== undefined
+        ? { capturedDate: params.capturedDate }
+        : {}),
       ...(params.subjectStudentIds !== undefined
         ? { subjectStudentIds: params.subjectStudentIds }
         : {}),
@@ -153,6 +191,7 @@ export async function softArchiveMediaAssetById(params: {
     .update(mediaAssets)
     .set({
       eligibleForPublic: false,
+      publicScope: "INTERNAL",
       archivedAt: now,
       archivedBy: params.actorId,
       updatedAt: now,

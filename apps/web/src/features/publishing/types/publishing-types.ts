@@ -16,6 +16,14 @@ export const PUBLICATION_CATEGORY_LABELS: Record<
   ARTIKEL: "Artikel literasi",
 };
 
+export interface PublicationAttachmentDTO {
+  mediaId: string;
+  caption: string | null;
+  sortOrder: number;
+  signedUrl: string | null;
+  isEligible?: boolean;
+}
+
 export interface PublicationDTO {
   id: string;
   organizationId: string;
@@ -28,6 +36,7 @@ export interface PublicationDTO {
   content: string;
   coverMediaId: string | null;
   coverSignedUrl: string | null;
+  attachments?: PublicationAttachmentDTO[];
   status: PublicationStatus;
   publishedAt: string | null;
   eventDate: string | null;

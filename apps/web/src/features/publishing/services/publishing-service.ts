@@ -18,17 +18,20 @@ import {
 } from "../permissions/publishing-policy";
 import {
   countAwaitingPublicationsByUnitIds,
+  findPublicationAttachmentsByPublicationIds,
   findPublicationById,
   findPublicationBySlug,
   findPublicationsByUnitIds,
   findPublishedPublicPosts,
   insertPublication,
+  replacePublicationAttachments,
   summarizePublicationsByUnitIds,
   updatePublicationContentById,
   updatePublicationStatusById,
 } from "../repositories/publishing-repository";
 import {
   PUBLICATION_CATEGORY_LABELS,
+  type PublicationAttachmentDTO,
   type PublicationCategoryCode,
   type PublicationDTO,
   type PublishingWorkspaceSummaryDTO,
@@ -122,6 +125,17 @@ export async function createPublicationDraft(
     actorId: user.id,
   });
 
+  const normalizedAttachments = (parsed.data.attachments ?? []).map(
+    (att, idx) => ({
+      mediaId: att.mediaId,
+      caption: att.caption?.trim() || null,
+      sortOrder: idx,
+    })
+  );
+  if (normalizedAttachments.length > 0) {
+    await replacePublicationAttachments(created.id, normalizedAttachments);
+  }
+
   await recordAuditLog({
     organizationId: created.organizationId,
     serviceUnitId: created.serviceUnitId,
@@ -134,6 +148,7 @@ export async function createPublicationDraft(
       slug: created.slug,
       category: created.category,
       coverMediaId: created.coverMediaId,
+      attachmentCount: normalizedAttachments.length,
     },
   });
 
@@ -150,6 +165,13 @@ export async function createPublicationDraft(
     content: created.content,
     coverMediaId: created.coverMediaId,
     coverSignedUrl: null,
+    attachments: normalizedAttachments.map((att) => ({
+      mediaId: att.mediaId,
+      caption: att.caption,
+      sortOrder: att.sortOrder,
+      signedUrl: null,
+      isEligible: true,
+    })),
     status: created.status as PublicationStatus,
     publishedAt: null,
     eventDate: created.eventDate,
@@ -210,6 +232,20 @@ export async function updatePublicationDraft(
     );
   }
 
+  let normalizedAttachments: Array<{
+    mediaId: string;
+    caption: string | null;
+    sortOrder: number;
+  }> = [];
+  if (parsed.data.attachments !== undefined) {
+    normalizedAttachments = parsed.data.attachments.map((att, idx) => ({
+      mediaId: att.mediaId,
+      caption: att.caption?.trim() || null,
+      sortOrder: idx,
+    }));
+    await replacePublicationAttachments(updated.id, normalizedAttachments);
+  }
+
   await recordAuditLog({
     organizationId: updated.organizationId,
     serviceUnitId: updated.serviceUnitId,
@@ -222,6 +258,9 @@ export async function updatePublicationDraft(
       slug: updated.slug,
       category: updated.category,
       coverMediaId: updated.coverMediaId,
+      ...(parsed.data.attachments !== undefined
+        ? { attachmentCount: normalizedAttachments.length }
+        : {}),
     },
   });
 
@@ -357,6 +396,22 @@ export async function transitionPublicationStatus(
         );
       }
     }
+
+    const attachments = await findPublicationAttachmentsByPublicationIds([
+      post.id,
+    ]);
+    for (const att of attachments) {
+      const attEligible = await isMediaAssetEligibleForPublic(
+        att.mediaId,
+        parsed.data.subjectStudentIds
+      );
+      if (!attEligible) {
+        return fail(
+          "POLICY_DENIED",
+          "Publikasi tidak dapat disetujui atau diterbitkan karena terdapat foto sisipan yang belum lolos tinjauan privasi atau izinnya telah dicabut."
+        );
+      }
+    }
   }
 
   const publishedAt =
@@ -448,6 +503,16 @@ export async function listPublicationsForWorkspace(
       (row.excerpt ?? "").toLowerCase().includes(searchLower)
   );
 
+  const attachmentRows = await findPublicationAttachmentsByPublicationIds(
+    filteredRows.map((row) => row.id)
+  );
+  const attachmentsByPubId = new Map<string, typeof attachmentRows>();
+  for (const att of attachmentRows) {
+    const bucket = attachmentsByPubId.get(att.publicationId) ?? [];
+    bucket.push(att);
+    attachmentsByPubId.set(att.publicationId, bucket);
+  }
+
   const items: PublicationDTO[] = await Promise.all(
     filteredRows.map(async (row) => {
       let coverSignedUrl: string | null = null;
@@ -469,6 +534,31 @@ export async function listPublicationsForWorkspace(
         }
       }
 
+      const rowAttachments = attachmentsByPubId.get(row.id) ?? [];
+      const attachments: PublicationAttachmentDTO[] = await Promise.all(
+        rowAttachments.map(async (att) => {
+          const publicRes = await getSignedMediaReadUrl(null, att.mediaId, {
+            forPublicChannel: true,
+          });
+          let signedUrl: string | null = publicRes.success
+            ? publicRes.data.signedUrl
+            : null;
+          if (!signedUrl) {
+            const wsRes = await getSignedMediaReadUrl(user, att.mediaId);
+            if (wsRes.success) {
+              signedUrl = wsRes.data.signedUrl;
+            }
+          }
+          return {
+            mediaId: att.mediaId,
+            caption: att.caption,
+            sortOrder: att.sortOrder,
+            signedUrl,
+            isEligible: publicRes.success,
+          };
+        })
+      );
+
       const cat = row.category as PublicationCategoryCode;
       return {
         id: row.id,
@@ -482,6 +572,7 @@ export async function listPublicationsForWorkspace(
         content: row.content,
         coverMediaId: row.coverMediaId,
         coverSignedUrl,
+        attachments,
         status: row.status as PublicationStatus,
         publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
         eventDate: row.eventDate,
@@ -567,6 +658,30 @@ export async function getPublishedPublicationBySlug(
     }
   }
 
+  const rawAttachments = await findPublicationAttachmentsByPublicationIds([
+    row.id,
+  ]);
+  const resolvedAttachments = await Promise.all(
+    rawAttachments.map(async (att): Promise<PublicationAttachmentDTO | null> => {
+      const signedRes = await getSignedMediaReadUrl(null, att.mediaId, {
+        forPublicChannel: true,
+      });
+      if (!signedRes.success) {
+        return null;
+      }
+      return {
+        mediaId: att.mediaId,
+        caption: att.caption,
+        sortOrder: att.sortOrder,
+        signedUrl: signedRes.data.signedUrl,
+        isEligible: true,
+      };
+    })
+  );
+  const attachments = resolvedAttachments.filter(
+    (item): item is PublicationAttachmentDTO => item !== null
+  );
+
   const cat = row.category as PublicationCategoryCode;
   return {
     id: row.id,
@@ -580,6 +695,7 @@ export async function getPublishedPublicationBySlug(
     content: row.content,
     coverMediaId: row.coverMediaId,
     coverSignedUrl,
+    attachments,
     status: row.status as PublicationStatus,
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     eventDate: row.eventDate,

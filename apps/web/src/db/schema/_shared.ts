@@ -54,6 +54,12 @@ export const mediaCategoryEnum = pgEnum("media_category", [
   "PENGURUS",
 ]);
 
+export const mediaPublicScopeEnum = pgEnum("media_public_scope", [
+  "INTERNAL",
+  "PUBLICATION_ONLY",
+  "GALLERY_AND_PUBLICATION",
+]);
+
 export const reportTypeEnum = pgEnum("report_type", [
   "ACTIVITY",
   "ATTENDANCE",

@@ -87,6 +87,14 @@ export const PublishingItemCard = React.memo(function PublishingItemCard({
                 {post.excerpt}
               </p>
             )}
+            {(post.attachments?.length ?? 0) > 0 && (
+              <p className="text-[11px] text-muted-foreground">
+                +{post.attachments?.length} foto sisipan
+                {post.attachments?.some((att) => att.isEligible === false)
+                  ? " (ada foto yang perlu ditinjau ulang)"
+                  : ""}
+              </p>
+            )}
           </div>
         </div>
 

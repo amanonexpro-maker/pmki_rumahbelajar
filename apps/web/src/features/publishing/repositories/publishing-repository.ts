@@ -1,6 +1,6 @@
-import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
-import { publications } from "@/db/schema";
+import { publicationMedia, publications } from "@/db/schema";
 import type { PublicationStatus } from "@/lib/status";
 import type { PublicationCategoryCode } from "../types/publishing-types";
 
@@ -163,6 +163,39 @@ export async function updatePublicationStatusById(params: {
     .where(eq(publications.id, params.publicationId))
     .returning();
   return updated ?? null;
+}
+
+export async function findPublicationAttachmentsByPublicationIds(
+  publicationIds: string[]
+) {
+  if (publicationIds.length === 0) return [];
+  return db
+    .select()
+    .from(publicationMedia)
+    .where(inArray(publicationMedia.publicationId, publicationIds))
+    .orderBy(asc(publicationMedia.sortOrder), asc(publicationMedia.createdAt));
+}
+
+export async function replacePublicationAttachments(
+  publicationId: string,
+  attachments: Array<{ mediaId: string; caption: string | null; sortOrder: number }>
+) {
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(publicationMedia)
+      .where(eq(publicationMedia.publicationId, publicationId));
+
+    if (attachments.length > 0) {
+      await tx.insert(publicationMedia).values(
+        attachments.map((att, idx) => ({
+          publicationId,
+          mediaId: att.mediaId,
+          caption: att.caption,
+          sortOrder: att.sortOrder ?? idx,
+        }))
+      );
+    }
+  });
 }
 
 export async function summarizePublicationsByUnitIds(

@@ -19,6 +19,7 @@ export interface MediaCardProps {
   reviewPending: boolean;
   priority?: boolean;
   onFocus: (assetId: string) => void;
+  onPreview: (asset: MediaAssetDTO) => void;
   onQuickApprove: (asset: MediaAssetDTO) => void;
   onReview: (asset: MediaAssetDTO) => void;
   onArchive: (asset: MediaAssetDTO) => void;
@@ -34,6 +35,7 @@ export const MediaCard = React.memo(function MediaCard({
   reviewPending,
   priority = false,
   onFocus,
+  onPreview,
   onQuickApprove,
   onReview,
   onArchive,
@@ -45,44 +47,64 @@ export const MediaCard = React.memo(function MediaCard({
       id={`media-card-${asset.id}`}
       tabIndex={0}
       onFocus={() => onFocus(asset.id)}
-      style={{ contentVisibility: "auto", containIntrinsicSize: "360px" }}
+      style={{ contentVisibility: "auto", containIntrinsicSize: "220px" }}
       className={cn(
-        "rounded-card border p-5 sm:p-4 space-y-3 sm:space-y-4 flex flex-col justify-between transition-colors duration-200 outline-hidden focus-ring",
+        "rounded-card border p-3.5 sm:p-4 space-y-3 flex flex-col justify-between transition-colors duration-200 outline-hidden focus-ring",
         isOwnPendingUpload
-          ? "border-border/70 bg-surface-subtle/80 opacity-85"
+          ? "border-border/70 bg-surface-subtle/80"
           : "border-border bg-surface",
         isFocused && !isOwnPendingUpload && "ring-2 ring-primary border-primary"
       )}
     >
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <MediaStatusBadges
           categoryLabel={asset.categoryLabel}
           isOwnUpload={isOwnUpload}
           privacyReviewed={asset.privacyReviewed}
           eligibleForPublic={asset.eligibleForPublic}
+          publicScope={asset.publicScope}
         />
 
-        <MediaThumbnailOverlay
-          signedReadUrl={asset.signedReadUrl}
-          title={asset.title}
-          isOwnPendingUpload={isOwnPendingUpload}
-          priority={priority}
-        />
+        <div className="flex sm:flex-col items-start gap-3">
+          <MediaThumbnailOverlay
+            signedReadUrl={asset.signedReadUrl}
+            title={asset.title}
+            isOwnPendingUpload={isOwnPendingUpload}
+            priority={priority}
+            onPreview={() => onPreview(asset)}
+          />
 
-        <div>
-          <h2 className="text-base font-semibold text-foreground">
-            {asset.title}
-          </h2>
-          {asset.description && (
-            <p className="text-sm sm:text-xs text-secondary-foreground leading-relaxed mt-1">
-              {asset.description}
-            </p>
-          )}
-          {(asset.subjectStudentIds?.length ?? 0) > 0 && (
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              {asset.subjectStudentIds?.length} peserta didik ditautkan
-            </p>
-          )}
+          <div className="min-w-0 flex-1 space-y-1">
+            <button
+              type="button"
+              onClick={() => onPreview(asset)}
+              aria-label={`Lihat pratinjau penuh dokumentasi ${asset.title}`}
+              className="text-left group focus-ring rounded-xs block w-full"
+            >
+              <h2 className="text-sm sm:text-base font-semibold text-foreground leading-snug group-hover:text-primary transition-colors line-clamp-2">
+                {asset.title}
+              </h2>
+            </button>
+
+            {asset.description && (
+              <p className="text-xs text-secondary-foreground leading-relaxed line-clamp-1 sm:line-clamp-2">
+                {asset.description}
+              </p>
+            )}
+
+            {(asset.uploadedByName || (asset.subjectStudentIds?.length ?? 0) > 0) && (
+              <p className="text-[11px] text-muted-foreground truncate">
+                {asset.uploadedByName ? `Oleh ${asset.uploadedByName}` : ""}
+                {asset.uploadedByName &&
+                (asset.subjectStudentIds?.length ?? 0) > 0
+                  ? " · "
+                  : ""}
+                {(asset.subjectStudentIds?.length ?? 0) > 0
+                  ? `${asset.subjectStudentIds?.length} peserta tertaut`
+                  : ""}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
@@ -95,7 +117,7 @@ export const MediaCard = React.memo(function MediaCard({
           <button
             type="button"
             onClick={() => onQuickApprove(asset)}
-            className="min-h-11 sm:min-h-8 px-2 inline-flex items-center font-semibold underline hover:text-danger/80 transition-colors duration-200 shrink-0 focus-ring rounded-xs"
+            className="min-h-10 sm:min-h-8 px-2 inline-flex items-center font-semibold underline hover:text-danger/80 transition-colors duration-200 shrink-0 focus-ring rounded-xs"
           >
             Coba lagi
           </button>

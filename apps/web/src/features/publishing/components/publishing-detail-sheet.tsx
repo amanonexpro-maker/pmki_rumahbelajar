@@ -272,6 +272,48 @@ export function PublishingDetailSheet({
           </div>
         </div>
 
+        {(publication.attachments?.length ?? 0) > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-foreground">
+              Foto sisipan ({publication.attachments?.length})
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {publication.attachments?.map((att, idx) => (
+                <figure
+                  key={`${att.mediaId}-${idx}`}
+                  className="rounded-control border border-border bg-surface overflow-hidden"
+                >
+                  <div className="relative aspect-[16/10] w-full bg-surface-subtle flex items-center justify-center">
+                    {att.signedUrl ? (
+                      <Image
+                        src={att.signedUrl}
+                        alt={att.caption || `Foto sisipan ${idx + 1}`}
+                        fill
+                        sizes="(max-width: 640px) 100vw, 300px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <Icon
+                        icon={ICON_MAP.image}
+                        size="md"
+                        className="text-muted-foreground"
+                      />
+                    )}
+                    {att.isEligible === false && (
+                      <span className="absolute top-1.5 left-1.5 rounded-full bg-danger text-danger-foreground px-2 py-0.5 text-[10px] font-semibold">
+                        Tidak layak publik
+                      </span>
+                    )}
+                  </div>
+                  <figcaption className="p-2 text-xs text-secondary-foreground">
+                    {att.caption?.trim() || "Tanpa keterangan foto"}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        )}
+
         {publication.status === "APPROVED" && canPublish && isAuthor && (
           <div className="rounded-control border border-warning/30 bg-warning-soft px-3.5 py-2.5 text-xs text-warning">
             Konten ini Anda susun sendiri. Penerbitan wajib dilakukan oleh

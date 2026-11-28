@@ -40,11 +40,17 @@ vi.mock("@/features/consent", () => ({
     mockVerifyAllStudentsHavePhotoVideoConsent,
 }));
 
+vi.mock("@/features/identity", () => ({
+  getUserNamesByIds: vi.fn().mockResolvedValue(new Map()),
+}));
+
 import {
   archiveMediaAsset,
   getMediaWorkspaceSummary,
   isMediaAssetEligibleForPublic,
+  listMediaEligibleForPublication,
   listPublicGalleryMedia,
+  reviewMediaAssetPrivacy,
 } from "./services/media-service";
 
 const ORG_ID = "01950000-0000-7000-8000-000000000001";
@@ -188,6 +194,65 @@ describe("Media Service — Soft-Archive & Unfiltered Workspace Summary", () => 
 
     const gallery = await listPublicGalleryMedia(UNIT_ID);
     expect(gallery).toHaveLength(0);
+  });
+
+  it("allows reviewer to edit metadata alongside publicScope and separates gallery vs publication-only queries", async () => {
+    const rawRow = {
+      ...makeMediaRow(),
+      category: "KEGIATAN",
+      description: "Keterangan awal",
+      capturedDate: "2026-11-28",
+      mimeType: "image/jpeg",
+      fileSize: 2048,
+      createdAt: new Date("2026-11-28T09:00:00Z"),
+      reviewedAt: new Date("2026-11-28T10:00:00Z"),
+      reviewedBy: reviewerUser.id,
+      subjectStudentIds: [],
+    };
+    mockFindMediaAssetById.mockResolvedValueOnce(rawRow);
+    mockUpdateMediaAssetPrivacyStatus.mockResolvedValueOnce({
+      ...rawRow,
+      title: "Judul Tersamar Baru",
+      privacyReviewed: true,
+      eligibleForPublic: true,
+      publicScope: "PUBLICATION_ONLY",
+    });
+
+    const reviewRes = await reviewMediaAssetPrivacy(reviewerUser, {
+      mediaId: MEDIA_ID,
+      publicScope: "PUBLICATION_ONLY",
+      title: "Judul Tersamar Baru",
+      description: "Keterangan sudah disamarkan",
+      category: "ACARA",
+    });
+
+    expect(reviewRes.success).toBe(true);
+    if (reviewRes.success) {
+      expect(reviewRes.data.publicScope).toBe("PUBLICATION_ONLY");
+    }
+    expect(mockUpdateMediaAssetPrivacyStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mediaId: MEDIA_ID,
+        publicScope: "PUBLICATION_ONLY",
+        title: "Judul Tersamar Baru",
+        category: "ACARA",
+      })
+    );
+
+    mockFindPublicEligibleMediaAssets.mockResolvedValueOnce([
+      {
+        ...rawRow,
+        title: "Judul Tersamar Baru",
+        privacyReviewed: true,
+        eligibleForPublic: true,
+        publicScope: "PUBLICATION_ONLY",
+      },
+    ]);
+    const pubMedia = await listMediaEligibleForPublication(UNIT_ID);
+    expect(pubMedia).toHaveLength(1);
+    expect(mockFindPublicEligibleMediaAssets).toHaveBeenCalledWith(UNIT_ID, {
+      forPublication: true,
+    });
   });
 });
 

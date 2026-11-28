@@ -1,13 +1,15 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Trash2 } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
-import { FormBottomSheet } from "@/components/patterns";
+import { DatePicker, FormBottomSheet } from "@/components/patterns";
 import {
   Button,
   Icon,
+  Input,
   Select,
   SelectContent,
   SelectItem,
@@ -15,12 +17,19 @@ import {
   SelectValue,
   Textarea,
 } from "@/components/ui";
+import { ICON_MAP } from "@/config/icons";
 import { PRIVACY_MESSAGES } from "@/lib/messages";
-import type {
-  MediaAssetDTO,
-  MediaStudentOptionDTO,
+import { formatDateID } from "@/utils/date-formatter";
+import {
+  MEDIA_CATEGORY_LABELS,
+  MEDIA_PUBLIC_SCOPE_LABELS,
+  type MediaAssetDTO,
+  type MediaPublicScopeCode,
+  type MediaStudentOptionDTO,
 } from "../types/media-types";
 import {
+  MEDIA_CATEGORY_VALUES,
+  MEDIA_PUBLIC_SCOPE_VALUES,
   mediaReviewFormSchema,
   type MediaReviewFormValues,
 } from "../validators/media-validator";
@@ -35,12 +44,6 @@ export interface MediaReviewDialogProps {
   onArchive?: (asset: MediaAssetDTO) => Promise<void> | void;
   pending: boolean;
 }
-
-const DEFAULT_VALUES: MediaReviewFormValues = {
-  eligibleForPublic: true,
-  reviewNotes: "",
-  subjectStudentIds: [],
-};
 
 function MediaReviewArchiveConfirm({
   pending,
@@ -81,6 +84,137 @@ function MediaReviewArchiveConfirm({
   );
 }
 
+function MediaReviewMetadataFields({
+  formId,
+  control,
+  register,
+  errors,
+}: {
+  formId: string;
+  control: ReturnType<typeof useForm<MediaReviewFormValues>>["control"];
+  register: ReturnType<typeof useForm<MediaReviewFormValues>>["register"];
+  errors: ReturnType<typeof useForm<MediaReviewFormValues>>["formState"]["errors"];
+}) {
+  return (
+    <>
+      <div className="space-y-1">
+        <label
+          htmlFor={`${formId}-title`}
+          className="block text-xs font-medium text-foreground"
+        >
+          Judul dokumentasi *
+        </label>
+        <Input id={`${formId}-title`} {...register("title")} />
+        {errors.title && (
+          <p className="text-xs text-danger">{errors.title.message}</p>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <label
+            htmlFor={`${formId}-category`}
+            className="block text-xs font-medium text-foreground"
+          >
+            Kategori dokumentasi *
+          </label>
+          <Controller
+            control={control}
+            name="category"
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id={`${formId}-category`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]">
+                  {MEDIA_CATEGORY_VALUES.map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {MEDIA_CATEGORY_LABELS[cat]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Controller
+            control={control}
+            name="capturedDate"
+            render={({ field }) => (
+              <DatePicker
+                id={`${formId}-date`}
+                label="Tanggal kegiatan"
+                value={field.value ?? ""}
+                onChange={field.onChange}
+              />
+            )}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-1">
+        <label
+          htmlFor={`${formId}-desc`}
+          className="block text-xs font-medium text-foreground"
+        >
+          Keterangan dokumentasi (opsional)
+        </label>
+        <Textarea
+          id={`${formId}-desc`}
+          rows={2}
+          placeholder="Konteks kegiatan (hindari menuliskan nama lengkap anak)..."
+          {...register("description")}
+        />
+        {errors.description && (
+          <p className="text-xs text-danger">{errors.description.message}</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function getReviewDefaultValues(
+  asset: MediaAssetDTO | null
+): MediaReviewFormValues {
+  const initialScope: MediaPublicScopeCode = asset?.privacyReviewed
+    ? (asset.publicScope ??
+      (asset.eligibleForPublic ? "GALLERY_AND_PUBLICATION" : "INTERNAL"))
+    : "GALLERY_AND_PUBLICATION";
+
+  return {
+    publicScope: initialScope,
+    title: asset?.title ?? "",
+    description: asset?.description ?? "",
+    category: asset?.category ?? "KEGIATAN",
+    capturedDate: asset?.capturedDate ?? "",
+    subjectStudentIds: asset?.subjectStudentIds ?? [],
+    reviewNotes: "",
+  };
+}
+
+function MediaReviewPreviewImage({ asset }: { asset: MediaAssetDTO | null }) {
+  if (asset?.signedReadUrl) {
+    return (
+      <div className="relative h-48 sm:h-56 w-full overflow-hidden rounded-control border border-border bg-surface-subtle flex items-center justify-center">
+        <Image
+          src={asset.signedReadUrl}
+          alt={asset.title}
+          fill
+          sizes="(max-width: 768px) 100vw, 540px"
+          className="object-contain"
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="h-32 w-full rounded-control border border-border bg-surface-subtle flex items-center justify-center">
+      <Icon icon={ICON_MAP.image} size="md" className="text-muted-foreground" />
+    </div>
+  );
+}
+
 export function MediaReviewDialog({
   open,
   onOpenChange,
@@ -100,17 +234,13 @@ export function MediaReviewDialog({
     formState: { errors },
   } = useForm<MediaReviewFormValues>({
     resolver: zodResolver(mediaReviewFormSchema),
-    defaultValues: {
-      eligibleForPublic: asset ? asset.eligibleForPublic || !asset.privacyReviewed : true,
-      reviewNotes: "",
-      subjectStudentIds: asset?.subjectStudentIds ?? [],
-    },
+    defaultValues: getReviewDefaultValues(asset),
   });
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) {
       setConfirmArchive(false);
-      reset(DEFAULT_VALUES);
+      reset(getReviewDefaultValues(null));
     }
     onOpenChange(nextOpen);
   }
@@ -128,13 +258,15 @@ export function MediaReviewDialog({
       description={
         asset ? (
           <>
-            Tentukan kelayakan publikasi untuk{" "}
-            <strong className="text-foreground">{asset.title}</strong>. Pastikan
-            seluruh peserta didik yang tampak telah memiliki Persetujuan Foto &
-            Video aktif. {PRIVACY_MESSAGES.auditLogged}
+            {asset.uploadedByName
+              ? `Diunggah oleh ${asset.uploadedByName} (${formatDateID(asset.createdAt)}). `
+              : ""}
+            Tentukan tujuan tayang dan pastikan privasi peserta didik terjaga.{" "}
+            {PRIVACY_MESSAGES.auditLogged}
           </>
         ) : undefined
       }
+      dialogClassName="max-w-xl"
       footer={(formId, isMobile) => (
         <div
           className={
@@ -202,41 +334,59 @@ export function MediaReviewDialog({
             />
           )}
 
+          <MediaReviewPreviewImage asset={asset} />
+
           <div className="space-y-1.5">
             <label
-              htmlFor={`${formId}-eligibility`}
-              className="block text-sm font-medium text-foreground"
+              htmlFor={`${formId}-scope`}
+              className="block text-xs font-medium text-foreground"
             >
-              Keputusan kelayakan privasi
+              Tujuan tayang &amp; kelayakan privasi *
             </label>
             <Controller
               control={control}
-              name="eligibleForPublic"
+              name="publicScope"
               render={({ field }) => (
-                <Select
-                  value={field.value ? "PUBLIC" : "INTERNAL"}
-                  onValueChange={(value) => field.onChange(value === "PUBLIC")}
-                >
-                  <SelectTrigger id={`${formId}-eligibility`}>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger id={`${formId}-scope`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]">
-                    <SelectItem value="PUBLIC">
-                      Layak tayang di publik (Persetujuan wali terverifikasi)
-                    </SelectItem>
-                    <SelectItem value="INTERNAL">
-                      Hanya arsip internal (Batasi dari galeri publik)
-                    </SelectItem>
+                    {MEDIA_PUBLIC_SCOPE_VALUES.map((scope) => (
+                      <SelectItem key={scope} value={scope}>
+                        {MEDIA_PUBLIC_SCOPE_LABELS[scope]}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               )}
             />
           </div>
 
-          <div className="space-y-1.5">
+          <MediaReviewMetadataFields
+            formId={formId}
+            control={control}
+            register={register}
+            errors={errors}
+          />
+
+          <Controller
+            control={control}
+            name="subjectStudentIds"
+            render={({ field }) => (
+              <MediaStudentSelector
+                id={`${formId}-students`}
+                studentOptions={studentOptions}
+                selectedIds={field.value ?? []}
+                onChange={field.onChange}
+              />
+            )}
+          />
+
+          <div className="space-y-1">
             <label
               htmlFor={`${formId}-notes`}
-              className="block text-sm font-medium text-foreground"
+              className="block text-xs font-medium text-foreground"
             >
               Catatan tinjauan privasi (opsional)
             </label>
@@ -252,19 +402,6 @@ export function MediaReviewDialog({
               </p>
             )}
           </div>
-
-          <Controller
-            control={control}
-            name="subjectStudentIds"
-            render={({ field }) => (
-              <MediaStudentSelector
-                id={`${formId}-students`}
-                studentOptions={studentOptions}
-                selectedIds={field.value ?? []}
-                onChange={field.onChange}
-              />
-            )}
-          />
         </form>
       )}
     </FormBottomSheet>

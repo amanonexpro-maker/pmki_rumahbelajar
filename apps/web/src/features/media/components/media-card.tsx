@@ -13,6 +13,7 @@ export interface MediaCardProps {
   asset: MediaAssetDTO;
   isFocused: boolean;
   isOwnUpload: boolean;
+  canCreate: boolean;
   canReview: boolean;
   cardError?: string;
   reviewPending: boolean;
@@ -20,12 +21,14 @@ export interface MediaCardProps {
   onFocus: (assetId: string) => void;
   onQuickApprove: (asset: MediaAssetDTO) => void;
   onReview: (asset: MediaAssetDTO) => void;
+  onArchive: (asset: MediaAssetDTO) => void;
 }
 
 export const MediaCard = React.memo(function MediaCard({
   asset,
   isFocused,
   isOwnUpload,
+  canCreate,
   canReview,
   cardError,
   reviewPending,
@@ -33,7 +36,10 @@ export const MediaCard = React.memo(function MediaCard({
   onFocus,
   onQuickApprove,
   onReview,
+  onArchive,
 }: MediaCardProps) {
+  const isOwnPendingUpload = isOwnUpload && !asset.privacyReviewed;
+
   return (
     <article
       id={`media-card-${asset.id}`}
@@ -42,10 +48,10 @@ export const MediaCard = React.memo(function MediaCard({
       style={{ contentVisibility: "auto", containIntrinsicSize: "360px" }}
       className={cn(
         "rounded-card border p-5 sm:p-4 space-y-3 sm:space-y-4 flex flex-col justify-between transition-colors duration-200 outline-hidden focus-ring",
-        isOwnUpload
-          ? "border-border/70 bg-surface-subtle/80 opacity-80"
+        isOwnPendingUpload
+          ? "border-border/70 bg-surface-subtle/80 opacity-85"
           : "border-border bg-surface",
-        isFocused && !isOwnUpload && "ring-2 ring-primary border-primary"
+        isFocused && !isOwnPendingUpload && "ring-2 ring-primary border-primary"
       )}
     >
       <div className="space-y-3">
@@ -59,7 +65,7 @@ export const MediaCard = React.memo(function MediaCard({
         <MediaThumbnailOverlay
           signedReadUrl={asset.signedReadUrl}
           title={asset.title}
-          isOwnUpload={isOwnUpload}
+          isOwnPendingUpload={isOwnPendingUpload}
           priority={priority}
         />
 
@@ -72,10 +78,14 @@ export const MediaCard = React.memo(function MediaCard({
               {asset.description}
             </p>
           )}
+          {(asset.subjectStudentIds?.length ?? 0) > 0 && (
+            <p className="text-[11px] text-muted-foreground mt-1.5">
+              {asset.subjectStudentIds?.length} peserta didik ditautkan
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Inline Error and Retry Logic */}
       {cardError && (
         <div
           role="alert"
@@ -95,10 +105,12 @@ export const MediaCard = React.memo(function MediaCard({
       <MediaCardActions
         asset={asset}
         isOwnUpload={isOwnUpload}
+        canCreate={canCreate}
         canReview={canReview}
         reviewPending={reviewPending}
         onQuickApprove={onQuickApprove}
         onReview={onReview}
+        onArchive={onArchive}
       />
     </article>
   );

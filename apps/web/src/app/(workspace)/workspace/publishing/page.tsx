@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { listPublicGalleryMedia } from "@/features/media";
 import {
+  canArchivePublication,
+  getPublishingWorkspaceSummary,
   listPublicationsForWorkspace,
   PublishingWorkspaceClient,
 } from "@/features/publishing";
@@ -19,6 +21,7 @@ interface PublishingPageProps {
   searchParams: Promise<{
     search?: string;
     status?: string;
+    page?: string;
   }>;
 }
 
@@ -33,9 +36,12 @@ export default async function WorkspacePublishingPage({
   const primaryUnitId = session.memberships[0]?.serviceUnitId;
   const search = resolvedParams.search ?? "";
   const status = resolvedParams.status ?? "ALL";
+  const rawPage = Number.parseInt(resolvedParams.page ?? "1", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
 
-  const [listRes, eligibleMedia] = await Promise.all([
+  const [listRes, summary, eligibleMedia] = await Promise.all([
     listPublicationsForWorkspace(session, { search, status }),
+    getPublishingWorkspaceSummary(session),
     listPublicGalleryMedia(primaryUnitId),
   ]);
 
@@ -60,18 +66,21 @@ export default async function WorkspacePublishingPage({
   const canPublish = can(session, "publication.publish", {
     serviceUnitId: primaryUnitId,
   });
+  const canArchive = canArchivePublication(session, primaryUnitId);
 
   return (
     <PublishingWorkspaceClient
       publications={listRes.data}
+      summary={summary}
       eligibleMedia={eligibleMedia}
       initialSearch={search}
       initialStatus={status}
+      initialPage={page}
       currentUserId={session.id}
       canCreate={canCreate}
       canReview={canReview}
       canPublish={canPublish}
+      canArchive={canArchive}
     />
   );
 }
-

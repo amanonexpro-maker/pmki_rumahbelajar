@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import {
+  getMediaWorkspaceSummary,
   listMediaAssetsForWorkspace,
   MediaWorkspaceClient,
+  type MediaStudentOptionDTO,
 } from "@/features/media";
+import { listStudentsForWorkspace } from "@/features/students";
 import { requireSession } from "@/server/auth/session";
 import { can } from "@/server/permissions";
 
@@ -11,7 +14,7 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Dokumentasi | PMKI",
   description:
-    "Kelola dokumentasi kegiatan Rumah Belajar PMKI pada bucket penyimpanan privat dengan tinjauan privasi berprinsip pemisahan tugas.",
+    "Kelola dokumentasi kegiatan Rumah Belajar PMKI pada penyimpanan privat dengan tinjauan privasi berprinsip pemisahan tugas.",
 };
 
 interface MediaPageProps {
@@ -19,6 +22,7 @@ interface MediaPageProps {
     search?: string;
     category?: string;
     eligibility?: string;
+    page?: string;
   }>;
 }
 
@@ -34,12 +38,14 @@ export default async function WorkspaceMediaPage({
   const search = resolvedParams.search ?? "";
   const category = resolvedParams.category ?? "ALL";
   const eligibility = resolvedParams.eligibility ?? "ALL";
+  const rawPage = Number.parseInt(resolvedParams.page ?? "1", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
 
-  const listRes = await listMediaAssetsForWorkspace(session, {
-    search,
-    category,
-    eligibility,
-  });
+  const [listRes, summary, studentsRes] = await Promise.all([
+    listMediaAssetsForWorkspace(session, { search, category, eligibility }),
+    getMediaWorkspaceSummary(session),
+    listStudentsForWorkspace(session, { page: 1, pageSize: 200 }),
+  ]);
 
   if (!listRes.success) {
     return (
@@ -53,6 +59,14 @@ export default async function WorkspaceMediaPage({
     );
   }
 
+  const studentOptions: MediaStudentOptionDTO[] = studentsRes.success
+    ? studentsRes.data.items.map((s) => ({
+        id: s.id,
+        fullName: s.fullName,
+        registrationNumber: s.registrationNumber,
+      }))
+    : [];
+
   const canCreate = can(session, "media.create", {
     serviceUnitId: primaryUnitId,
   });
@@ -63,13 +77,15 @@ export default async function WorkspaceMediaPage({
   return (
     <MediaWorkspaceClient
       assets={listRes.data}
+      summary={summary}
+      studentOptions={studentOptions}
       initialSearch={search}
       initialCategory={category}
       initialEligibility={eligibility}
+      initialPage={page}
       currentUserId={session.id}
       canCreate={canCreate}
       canReview={canReview}
     />
   );
 }
-

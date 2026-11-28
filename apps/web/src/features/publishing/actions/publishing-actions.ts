@@ -7,6 +7,7 @@ import type { PublicationStatus } from "@/lib/status";
 import {
   createPublicationDraft,
   transitionPublicationStatus,
+  updatePublicationDraft,
 } from "../services/publishing-service";
 import type { PublicationDTO } from "../types/publishing-types";
 
@@ -20,6 +21,24 @@ export async function createPublicationDraftAction(
   const result = await createPublicationDraft(session, payload);
   if (result.success) {
     revalidatePath("/workspace/publishing");
+    revalidatePath("/workspace");
+    revalidatePath("/");
+    revalidatePath("/kabar");
+    if (result.data.slug) {
+      revalidatePath(`/kabar/${result.data.slug}`);
+    }
+  }
+  return result;
+}
+
+export async function updatePublicationDraftAction(
+  payload: unknown
+): Promise<ActionResult<PublicationDTO>> {
+  const session = await getCurrentSession();
+  const result = await updatePublicationDraft(session, payload);
+  if (result.success) {
+    revalidatePath("/workspace/publishing");
+    revalidatePath("/workspace");
     revalidatePath("/");
     revalidatePath("/kabar");
     if (result.data.slug) {
@@ -44,6 +63,7 @@ export async function transitionPublicationStatusAction(
   const result = await transitionPublicationStatus(session, payload);
   if (result.success) {
     revalidatePath("/workspace/publishing");
+    revalidatePath("/workspace");
     revalidatePath("/");
     revalidatePath("/kabar");
     if (result.data.slug) {

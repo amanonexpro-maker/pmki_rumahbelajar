@@ -5,9 +5,11 @@
 export const DOMAIN_NAME = "media" as const;
 
 export {
+  archiveMediaAsset,
   confirmMediaUpload,
   countUnreviewedMediaForDashboard,
   createMediaUploadUrl,
+  getMediaWorkspaceSummary,
   getSignedMediaReadUrl,
   isMediaAssetEligibleForPublic,
   listMediaAssetsForWorkspace,
@@ -16,15 +18,18 @@ export {
 } from "./services/media-service";
 
 export {
+  archiveMediaAssetAction,
   confirmMediaUploadAction,
   createMediaUploadUrlAction,
   reviewMediaAssetPrivacyAction,
 } from "./actions/media-actions";
 
 export {
+  authorizeArchiveMediaAsset,
   authorizeCreateMedia,
   authorizeReadMedia,
   authorizeReviewMediaWithSoD,
+  canArchiveMediaAsset,
   canCreateMedia,
   canReadMedia,
   canReviewMediaAsset,
@@ -32,11 +37,13 @@ export {
 
 export {
   ALLOWED_MEDIA_MIME_TYPES,
+  archiveMediaAssetSchema,
   confirmMediaUploadSchema,
   createUploadUrlSchema,
   MAX_MEDIA_FILE_SIZE_BYTES,
   MEDIA_CATEGORY_VALUES,
   reviewMediaAssetSchema,
+  type ArchiveMediaAssetInput,
   type ConfirmMediaUploadInput,
   type CreateUploadUrlInput,
   type ReviewMediaAssetInput,
@@ -47,6 +54,8 @@ export {
   type CreateUploadUrlResultDTO,
   type MediaAssetDTO,
   type MediaCategoryCode,
+  type MediaStudentOptionDTO,
+  type MediaWorkspaceSummaryDTO,
 } from "./types/media-types";
 
 export { MediaWorkspaceClient } from "./components/media-workspace-client";

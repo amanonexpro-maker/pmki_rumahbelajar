@@ -94,6 +94,7 @@ export async function insertMediaAsset(params: {
   fileSize: number;
   category: MediaCategoryCode;
   capturedDate?: string | null;
+  subjectStudentIds?: string[];
   actorId: string;
 }) {
   const [inserted] = await db
@@ -110,6 +111,7 @@ export async function insertMediaAsset(params: {
       privacyReviewed: false,
       eligibleForPublic: false,
       capturedDate: params.capturedDate ?? null,
+      subjectStudentIds: params.subjectStudentIds ?? [],
       createdBy: params.actorId,
       updatedBy: params.actorId,
     })
@@ -122,6 +124,7 @@ export async function updateMediaAssetPrivacyStatus(params: {
   privacyReviewed: boolean;
   eligibleForPublic: boolean;
   reviewerId: string | null;
+  subjectStudentIds?: string[];
 }) {
   const [updated] = await db
     .update(mediaAssets)
@@ -130,12 +133,71 @@ export async function updateMediaAssetPrivacyStatus(params: {
       eligibleForPublic: params.eligibleForPublic,
       reviewedBy: params.reviewerId,
       reviewedAt: params.privacyReviewed ? new Date() : null,
+      ...(params.subjectStudentIds !== undefined
+        ? { subjectStudentIds: params.subjectStudentIds }
+        : {}),
       updatedAt: new Date(),
       updatedBy: params.reviewerId,
     })
     .where(eq(mediaAssets.id, params.mediaId))
     .returning();
   return updated ?? null;
+}
+
+export async function softArchiveMediaAssetById(params: {
+  mediaId: string;
+  actorId: string;
+}) {
+  const now = new Date();
+  const [archived] = await db
+    .update(mediaAssets)
+    .set({
+      eligibleForPublic: false,
+      archivedAt: now,
+      archivedBy: params.actorId,
+      updatedAt: now,
+      updatedBy: params.actorId,
+    })
+    .where(and(eq(mediaAssets.id, params.mediaId), isNull(mediaAssets.archivedAt)))
+    .returning();
+  return archived ?? null;
+}
+
+export async function summarizeMediaAssetsByUnitIds(
+  serviceUnitIds: string[]
+): Promise<{
+  totalCount: number;
+  unreviewedCount: number;
+  eligibleCount: number;
+}> {
+  if (serviceUnitIds.length === 0) {
+    return { totalCount: 0, unreviewedCount: 0, eligibleCount: 0 };
+  }
+  const rows = await db
+    .select({
+      privacyReviewed: mediaAssets.privacyReviewed,
+      eligibleForPublic: mediaAssets.eligibleForPublic,
+    })
+    .from(mediaAssets)
+    .where(
+      and(
+        inArray(mediaAssets.serviceUnitId, serviceUnitIds),
+        isNull(mediaAssets.archivedAt)
+      )
+    );
+
+  let unreviewedCount = 0;
+  let eligibleCount = 0;
+  for (const row of rows) {
+    if (!row.privacyReviewed) unreviewedCount += 1;
+    if (row.privacyReviewed && row.eligibleForPublic) eligibleCount += 1;
+  }
+
+  return {
+    totalCount: rows.length,
+    unreviewedCount,
+    eligibleCount,
+  };
 }
 
 export async function countUnreviewedMediaByUnitIds(

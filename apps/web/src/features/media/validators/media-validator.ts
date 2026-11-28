@@ -79,6 +79,12 @@ export const reviewMediaAssetSchema = z.object({
 
 export type ReviewMediaAssetInput = z.infer<typeof reviewMediaAssetSchema>;
 
+export const archiveMediaAssetSchema = z.object({
+  mediaId: z.string().uuid("ID dokumentasi tidak valid."),
+});
+
+export type ArchiveMediaAssetInput = z.infer<typeof archiveMediaAssetSchema>;
+
 export const mediaReviewFormSchema = reviewMediaAssetSchema.omit({
   mediaId: true,
 });
@@ -103,6 +109,7 @@ export const mediaUploadFormSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal kegiatan tidak valid."),
+  subjectStudentIds: z.array(z.string().uuid()).optional(),
   file: z
     .custom<File>(
       (val) => typeof File !== "undefined" && val instanceof File,

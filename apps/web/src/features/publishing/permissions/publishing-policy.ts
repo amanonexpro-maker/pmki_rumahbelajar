@@ -52,6 +52,32 @@ export function authorizeReviewPublicationPrivacy(
   return authorize(user, "publication.review", { serviceUnitId });
 }
 
+export function canArchivePublication(
+  user: SessionUser | null | undefined,
+  serviceUnitId?: string
+): boolean {
+  return (
+    can(user, "publication.archive", { serviceUnitId }) ||
+    can(user, "publication.publish", { serviceUnitId }) ||
+    can(user, "publication.review", { serviceUnitId }) ||
+    can(user, "publication.update", { serviceUnitId }) ||
+    can(user, "publication.create", { serviceUnitId })
+  );
+}
+
+export function authorizeArchivePublication(
+  user: SessionUser | null | undefined,
+  serviceUnitId: string
+) {
+  const archive = authorize(user, "publication.archive", { serviceUnitId });
+  if (archive.success) return archive;
+  const pub = authorize(user, "publication.publish", { serviceUnitId });
+  if (pub.success) return pub;
+  const rev = authorize(user, "publication.review", { serviceUnitId });
+  if (rev.success) return rev;
+  return authorizeSubmitForPrivacyReview(user, serviceUnitId);
+}
+
 export function canPublishPublicationWithSoD(
   user: SessionUser | null | undefined,
   serviceUnitId: string,

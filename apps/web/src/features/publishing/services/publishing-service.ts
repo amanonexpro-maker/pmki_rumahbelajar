@@ -9,6 +9,7 @@ import { PUBLICATION_STATUS_META, type PublicationStatus } from "@/lib/status";
 import type { SessionUser } from "@/server/auth/session";
 import { fail, ok, type ActionResult } from "@/server/contracts/result";
 import {
+  authorizeArchivePublication,
   authorizeCreatePublication,
   authorizePublishPublicationWithSoD,
   authorizeReadPublications,
@@ -22,16 +23,20 @@ import {
   findPublicationsByUnitIds,
   findPublishedPublicPosts,
   insertPublication,
+  summarizePublicationsByUnitIds,
+  updatePublicationContentById,
   updatePublicationStatusById,
 } from "../repositories/publishing-repository";
 import {
   PUBLICATION_CATEGORY_LABELS,
   type PublicationCategoryCode,
   type PublicationDTO,
+  type PublishingWorkspaceSummaryDTO,
 } from "../types/publishing-types";
 import {
   createPublicationSchema,
   transitionPublicationStatusSchema,
+  updatePublicationDraftSchema,
 } from "../validators/publishing-validator";
 
 /**
@@ -155,6 +160,94 @@ export async function createPublicationDraft(
   });
 }
 
+export async function updatePublicationDraft(
+  user: SessionUser | null | undefined,
+  rawInput: unknown
+): Promise<ActionResult<PublicationDTO>> {
+  const parsed = updatePublicationDraftSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_FAILED",
+      parsed.error.issues[0]?.message ??
+        getHumanErrorMessage("VALIDATION_FAILED"),
+      parsed.error.flatten().fieldErrors
+    );
+  }
+
+  const post = await findPublicationById(parsed.data.publicationId);
+  if (!post) {
+    return fail("RESOURCE_NOT_FOUND", "Konten publikasi tidak ditemukan.");
+  }
+
+  const authz = authorizeSubmitForPrivacyReview(user, post.serviceUnitId);
+  if (!authz.success) return authz;
+
+  if (post.status !== "DRAFT") {
+    return fail(
+      "RESOURCE_CONFLICT",
+      "Hanya konten berstatus Draft konten yang dapat diubah. Kembalikan ke draft terlebih dahulu bila perlu revisi."
+    );
+  }
+
+  const updated = await updatePublicationContentById({
+    publicationId: post.id,
+    title: parsed.data.title,
+    category: parsed.data.category,
+    excerpt:
+      parsed.data.excerpt?.trim() ||
+      parsed.data.content.slice(0, 140).trim() + "...",
+    content: parsed.data.content,
+    coverMediaId: parsed.data.coverMediaId ?? null,
+    eventDate: parsed.data.eventDate,
+    eventLocation: parsed.data.eventLocation,
+    actorId: user?.id ?? "",
+  });
+
+  if (!updated) {
+    return fail(
+      "RESOURCE_CONFLICT",
+      "Draft konten tidak dapat diperbarui karena statusnya telah berubah."
+    );
+  }
+
+  await recordAuditLog({
+    organizationId: updated.organizationId,
+    serviceUnitId: updated.serviceUnitId,
+    actorId: user?.id ?? null,
+    action: "PublicationDraftUpdated",
+    entityType: "publication",
+    entityId: updated.id,
+    description: `Memperbarui draft konten publikasi "${updated.title}".`,
+    metadata: {
+      slug: updated.slug,
+      category: updated.category,
+      coverMediaId: updated.coverMediaId,
+    },
+  });
+
+  const cat = updated.category as PublicationCategoryCode;
+  return ok({
+    id: updated.id,
+    organizationId: updated.organizationId,
+    serviceUnitId: updated.serviceUnitId,
+    title: updated.title,
+    slug: updated.slug,
+    category: cat,
+    categoryLabel: PUBLICATION_CATEGORY_LABELS[cat] ?? cat,
+    excerpt: updated.excerpt,
+    content: updated.content,
+    coverMediaId: updated.coverMediaId,
+    coverSignedUrl: null,
+    status: updated.status as PublicationStatus,
+    publishedAt: updated.publishedAt ? updated.publishedAt.toISOString() : null,
+    eventDate: updated.eventDate,
+    eventLocation: updated.eventLocation,
+    authorId: updated.createdBy,
+    createdAt: updated.createdAt.toISOString(),
+    updatedAt: updated.updatedAt.toISOString(),
+  });
+}
+
 /**
  * Transitions publication workflow (`DRAFT -> PRIVACY_REVIEW -> APPROVED -> PUBLISHED -> ARCHIVED`).
  * Enforces:
@@ -202,9 +295,23 @@ export async function transitionPublicationStatus(
   }
 
   // Stage-specific RBAC & Policy checks
-  if (targetStatus === "PRIVACY_REVIEW" || targetStatus === "DRAFT") {
+  if (targetStatus === "PRIVACY_REVIEW") {
     const authz = authorizeSubmitForPrivacyReview(user, post.serviceUnitId);
     if (!authz.success) return authz;
+  } else if (targetStatus === "DRAFT") {
+    // Returning to draft (from PRIVACY_REVIEW, APPROVED, or ARCHIVED):
+    // allowed for editorial reviewer or author/editor.
+    const reviewAuthz = authorizeReviewPublicationPrivacy(
+      user,
+      post.serviceUnitId
+    );
+    if (!reviewAuthz.success) {
+      const submitAuthz = authorizeSubmitForPrivacyReview(
+        user,
+        post.serviceUnitId
+      );
+      if (!submitAuthz.success) return submitAuthz;
+    }
   } else if (targetStatus === "APPROVED") {
     const authz = authorizeReviewPublicationPrivacy(user, post.serviceUnitId);
     if (!authz.success) return authz;
@@ -217,14 +324,8 @@ export async function transitionPublicationStatus(
     );
     if (!authz.success) return authz;
   } else if (targetStatus === "ARCHIVED") {
-    const authz = authorizeSubmitForPrivacyReview(user, post.serviceUnitId);
-    if (!authz.success) {
-      const pubAuthz = authorizeReviewPublicationPrivacy(
-        user,
-        post.serviceUnitId
-      );
-      if (!pubAuthz.success) return pubAuthz;
-    }
+    const authz = authorizeArchivePublication(user, post.serviceUnitId);
+    if (!authz.success) return authz;
   }
 
   // Consent & Cover Media Eligibility Gate before APPROVED or PUBLISHED
@@ -354,6 +455,17 @@ export async function listPublicationsForWorkspace(
         const signedRes = await getSignedMediaReadUrl(user, row.coverMediaId);
         if (signedRes.success) {
           coverSignedUrl = signedRes.data.signedUrl;
+        } else {
+          // Fallback for roles without `media.read` (e.g. APPROVER, STAKEHOLDER):
+          // cover images attached to publications are public-eligible media.
+          const publicRes = await getSignedMediaReadUrl(
+            null,
+            row.coverMediaId,
+            { forPublicChannel: true }
+          );
+          if (publicRes.success) {
+            coverSignedUrl = publicRes.data.signedUrl;
+          }
         }
       }
 
@@ -490,5 +602,23 @@ export async function countAwaitingPublicationsForDashboard(
   if (serviceUnitIds.length === 0) return 0;
 
   return countAwaitingPublicationsByUnitIds(serviceUnitIds);
+}
+
+export async function getPublishingWorkspaceSummary(
+  user: SessionUser | null | undefined
+): Promise<PublishingWorkspaceSummaryDTO> {
+  const authz = authorizeReadPublications(user);
+  if (!authz.success) {
+    return { totalCount: 0, reviewCount: 0, publishedCount: 0 };
+  }
+
+  const serviceUnitIds = Array.from(
+    new Set((user?.memberships ?? []).map((m) => m.serviceUnitId))
+  );
+  if (serviceUnitIds.length === 0) {
+    return { totalCount: 0, reviewCount: 0, publishedCount: 0 };
+  }
+
+  return summarizePublicationsByUnitIds(serviceUnitIds);
 }
 

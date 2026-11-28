@@ -60,3 +60,43 @@ export function authorizeReviewMediaWithSoD(
   });
 }
 
+export function canArchiveMediaAsset(
+  user: SessionUser | null | undefined,
+  serviceUnitId: string,
+  uploadedByUserId: string | null
+): boolean {
+  if (
+    can(user, "media.archive", { serviceUnitId }) ||
+    can(user, "media.delete", { serviceUnitId }) ||
+    can(user, "media.review", { serviceUnitId })
+  ) {
+    return true;
+  }
+  return Boolean(
+    user?.id &&
+      uploadedByUserId &&
+      user.id === uploadedByUserId &&
+      can(user, "media.create", { serviceUnitId })
+  );
+}
+
+export function authorizeArchiveMediaAsset(
+  user: SessionUser | null | undefined,
+  serviceUnitId: string,
+  uploadedByUserId: string | null
+) {
+  const archive = authorize(user, "media.archive", { serviceUnitId });
+  if (archive.success) return archive;
+  const del = authorize(user, "media.delete", { serviceUnitId });
+  if (del.success) return del;
+  const review = authorize(user, "media.review", { serviceUnitId });
+  if (review.success) return review;
+
+  if (user?.id && uploadedByUserId && user.id === uploadedByUserId) {
+    const create = authorize(user, "media.create", { serviceUnitId });
+    if (create.success) return create;
+  }
+
+  return review;
+}
+

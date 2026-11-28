@@ -105,6 +105,45 @@ export async function insertPublication(params: {
   return inserted;
 }
 
+export async function updatePublicationContentById(params: {
+  publicationId: string;
+  title: string;
+  category: PublicationCategoryCode;
+  excerpt: string | null;
+  content: string;
+  coverMediaId: string | null;
+  eventDate?: string | null;
+  eventLocation?: string | null;
+  actorId: string;
+}) {
+  const [updated] = await db
+    .update(publications)
+    .set({
+      title: params.title,
+      category: params.category,
+      excerpt: params.excerpt,
+      content: params.content,
+      coverMediaId: params.coverMediaId,
+      ...(params.eventDate !== undefined
+        ? { eventDate: params.eventDate }
+        : {}),
+      ...(params.eventLocation !== undefined
+        ? { eventLocation: params.eventLocation }
+        : {}),
+      updatedAt: new Date(),
+      updatedBy: params.actorId,
+    })
+    .where(
+      and(
+        eq(publications.id, params.publicationId),
+        eq(publications.status, "DRAFT"),
+        isNull(publications.archivedAt)
+      )
+    )
+    .returning();
+  return updated ?? null;
+}
+
 export async function updatePublicationStatusById(params: {
   publicationId: string;
   status: PublicationStatus;
@@ -124,6 +163,43 @@ export async function updatePublicationStatusById(params: {
     .where(eq(publications.id, params.publicationId))
     .returning();
   return updated ?? null;
+}
+
+export async function summarizePublicationsByUnitIds(
+  serviceUnitIds: string[]
+): Promise<{
+  totalCount: number;
+  reviewCount: number;
+  publishedCount: number;
+}> {
+  if (serviceUnitIds.length === 0) {
+    return { totalCount: 0, reviewCount: 0, publishedCount: 0 };
+  }
+  const rows = await db
+    .select({ status: publications.status })
+    .from(publications)
+    .where(
+      and(
+        inArray(publications.serviceUnitId, serviceUnitIds),
+        isNull(publications.archivedAt)
+      )
+    );
+
+  let reviewCount = 0;
+  let publishedCount = 0;
+  for (const row of rows) {
+    if (row.status === "PRIVACY_REVIEW" || row.status === "APPROVED") {
+      reviewCount += 1;
+    } else if (row.status === "PUBLISHED") {
+      publishedCount += 1;
+    }
+  }
+
+  return {
+    totalCount: rows.length,
+    reviewCount,
+    publishedCount,
+  };
 }
 
 export async function countAwaitingPublicationsByUnitIds(

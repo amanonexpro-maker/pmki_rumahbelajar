@@ -1,0 +1,1 @@
+ALTER TABLE "media_assets" ADD COLUMN "subject_student_ids" uuid[] DEFAULT '{}' NOT NULL;

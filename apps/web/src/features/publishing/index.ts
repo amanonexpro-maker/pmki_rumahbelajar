@@ -8,24 +8,29 @@ export {
   countAwaitingPublicationsForDashboard,
   createPublicationDraft,
   getPublishedPublicationBySlug,
+  getPublishingWorkspaceSummary,
   isValidPublicationTransition,
   listPublicationsForWorkspace,
   listPublishedPublicationsForPublic,
   listPublishedPublicationsForPublic as listPublishedContent,
   transitionPublicationStatus,
+  updatePublicationDraft,
 } from "./services/publishing-service";
 
 export {
   createPublicationDraftAction,
   transitionPublicationStatusAction,
+  updatePublicationDraftAction,
 } from "./actions/publishing-actions";
 
 export {
+  authorizeArchivePublication,
   authorizeCreatePublication,
   authorizePublishPublicationWithSoD,
   authorizeReadPublications,
   authorizeReviewPublicationPrivacy,
   authorizeSubmitForPrivacyReview,
+  canArchivePublication,
   canCreatePublication,
   canPublishPublicationWithSoD,
   canReadPublications,
@@ -36,14 +41,17 @@ export {
   PUBLICATION_CATEGORY_VALUES,
   PUBLICATION_STATUS_VALUES,
   transitionPublicationStatusSchema,
+  updatePublicationDraftSchema,
   type CreatePublicationInput,
   type TransitionPublicationStatusInput,
+  type UpdatePublicationDraftInput,
 } from "./validators/publishing-validator";
 
 export {
   PUBLICATION_CATEGORY_LABELS,
   type PublicationCategoryCode,
   type PublicationDTO,
+  type PublishingWorkspaceSummaryDTO,
 } from "./types/publishing-types";
 
 export { PublishingWorkspaceClient } from "./components/publishing-workspace-client";

@@ -2,22 +2,32 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
+import { CheckCircle2, Clock, Images } from "lucide-react";
 import { EmptyState } from "@/components/compositions";
 import {
   FeedbackBanner,
   FloatingFeedbackToast,
   PageHeader,
-  StatSummary,
 } from "@/components/patterns";
 import { Button, Icon } from "@/components/ui";
 import { ICON_MAP } from "@/config/icons";
 import { useTierCGuard } from "@/hooks/use-tier-c-guard";
 import { useUrlQueryParams } from "@/hooks/use-url-query-params";
-import { reviewMediaAssetPrivacyAction } from "../actions/media-actions";
+import {
+  archiveMediaAssetAction,
+  reviewMediaAssetPrivacyAction,
+} from "../actions/media-actions";
 import { useMediaSerialReview } from "../hooks/use-media-serial-review";
-import type { MediaAssetDTO } from "../types/media-types";
+import type {
+  MediaAssetDTO,
+  MediaStudentOptionDTO,
+  MediaWorkspaceSummaryDTO,
+} from "../types/media-types";
+import type { MediaReviewFormValues } from "../validators/media-validator";
 import { MediaCard } from "./media-card";
 import { MediaFilterBar } from "./media-filter-bar";
+
+const MEDIA_PAGE_SIZE = 12;
 
 const DialogLoadingSkeleton = () => (
   <div
@@ -41,23 +51,304 @@ const MediaReviewDialog = dynamic(
 
 export interface MediaWorkspaceClientProps {
   assets: MediaAssetDTO[];
+  summary?: MediaWorkspaceSummaryDTO;
+  studentOptions?: MediaStudentOptionDTO[];
   initialSearch: string;
   initialCategory: string;
   initialEligibility: string;
+  initialPage?: number;
   currentUserId: string;
   canCreate: boolean;
   canReview: boolean;
 }
 
-/**
- * Orchestrates the Media workspace: coordinates URL filter state, serial
- * keyboard review, upload/review dialogs, and global workspace feedback.
- */
+function MediaSummaryCards({
+  summary,
+  initialEligibility,
+  onSelectEligibility,
+}: {
+  summary: MediaWorkspaceSummaryDTO;
+  initialEligibility: string;
+  onSelectEligibility: (eligibility: string) => void;
+}) {
+  const cards = [
+    {
+      id: "ALL",
+      label: "Semua",
+      count: summary.totalCount,
+      unit: "berkas",
+      icon: Images,
+      active: initialEligibility === "ALL",
+      warningAccent: false,
+    },
+    {
+      id: "UNREVIEWED",
+      label: "Menunggu tinjauan",
+      count: summary.unreviewedCount,
+      unit: "berkas",
+      icon: Clock,
+      active: initialEligibility === "UNREVIEWED",
+      warningAccent: summary.unreviewedCount > 0,
+    },
+    {
+      id: "PUBLIC",
+      label: "Layak publik",
+      count: summary.eligibleCount,
+      unit: "berkas",
+      icon: CheckCircle2,
+      active: initialEligibility === "PUBLIC",
+      warningAccent: false,
+    },
+  ];
+
+  return (
+    <section
+      aria-label="Ringkasan dan filter cepat dokumentasi"
+      className="grid grid-cols-3 gap-2 sm:gap-3"
+    >
+      {cards.map((card) => (
+        <button
+          key={card.id}
+          type="button"
+          aria-pressed={card.active}
+          onClick={() => onSelectEligibility(card.id)}
+          className={
+            card.active
+              ? "rounded-control border border-primary bg-primary-soft/45 px-3 py-2.5 sm:px-4 sm:py-3 text-left transition-colors cursor-pointer focus-ring"
+              : "rounded-control border border-border bg-surface px-3 py-2.5 sm:px-4 sm:py-3 text-left hover:border-border-strong hover:bg-surface-subtle/50 transition-colors cursor-pointer focus-ring"
+          }
+        >
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] sm:text-xs font-medium text-muted-foreground truncate">
+              {card.label}
+            </span>
+            <Icon
+              icon={card.icon}
+              size="xs"
+              className={
+                card.warningAccent
+                  ? "text-warning shrink-0"
+                  : card.active
+                    ? "text-primary shrink-0"
+                    : "text-muted-foreground shrink-0"
+              }
+            />
+          </div>
+          <p className="mt-1 flex items-baseline gap-1.5">
+            <span
+              className={
+                card.warningAccent
+                  ? "text-xl sm:text-2xl font-bold tabular-nums text-warning"
+                  : "text-xl sm:text-2xl font-bold tabular-nums text-foreground"
+              }
+            >
+              {card.count}
+            </span>
+            <span className="hidden sm:inline text-xs text-muted-foreground truncate">
+              {card.unit}
+            </span>
+          </p>
+        </button>
+      ))}
+    </section>
+  );
+}
+
+function useMediaWorkspaceActions({
+  router,
+  setReviewingAsset,
+  setReviewPending,
+  setFeedback,
+  withTierCGuard,
+}: {
+  router: ReturnType<typeof useUrlQueryParams>["router"];
+  setReviewingAsset: React.Dispatch<React.SetStateAction<MediaAssetDTO | null>>;
+  setReviewPending: React.Dispatch<React.SetStateAction<boolean>>;
+  setFeedback: React.Dispatch<
+    React.SetStateAction<{
+      tone: "success" | "danger" | "warning";
+      message: string;
+    } | null>
+  >;
+  withTierCGuard: ReturnType<typeof useTierCGuard>["withTierCGuard"];
+}) {
+  const handleReviewSubmit = React.useCallback(
+    async (asset: MediaAssetDTO, values: MediaReviewFormValues) => {
+      await withTierCGuard(async () => {
+        setReviewPending(true);
+        setFeedback(null);
+        try {
+          const res = await reviewMediaAssetPrivacyAction({
+            mediaId: asset.id,
+            eligibleForPublic: values.eligibleForPublic,
+            reviewNotes: values.reviewNotes?.trim() || null,
+            subjectStudentIds: values.subjectStudentIds,
+          });
+          if (!res.success) {
+            setFeedback({ tone: "danger", message: res.error.message });
+            return;
+          }
+          setReviewingAsset(null);
+          setFeedback({
+            tone: "success",
+            message:
+              "Keputusan tinjauan privasi dokumentasi berhasil disimpan dan dicatat dalam jejak audit.",
+          });
+          router.refresh();
+        } finally {
+          setReviewPending(false);
+        }
+      });
+    },
+    [router, setFeedback, setReviewPending, setReviewingAsset, withTierCGuard]
+  );
+
+  const handleArchiveAsset = React.useCallback(
+    async (asset: MediaAssetDTO) => {
+      await withTierCGuard(async () => {
+        setReviewPending(true);
+        setFeedback(null);
+        try {
+          const res = await archiveMediaAssetAction({ mediaId: asset.id });
+          if (!res.success) {
+            setFeedback({ tone: "danger", message: res.error.message });
+            return;
+          }
+          setReviewingAsset(null);
+          setFeedback({
+            tone: "success",
+            message: `Dokumentasi "${asset.title}" berhasil diarsipkan.`,
+          });
+          router.refresh();
+        } finally {
+          setReviewPending(false);
+        }
+      });
+    },
+    [router, setFeedback, setReviewPending, setReviewingAsset, withTierCGuard]
+  );
+
+  return { handleReviewSubmit, handleArchiveAsset };
+}
+
+function MediaPaginationControls({
+  safePage,
+  totalPages,
+  onPageChange,
+}: {
+  safePage: number;
+  totalPages: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  if (totalPages <= 1) return null;
+  return (
+    <div className="flex items-center justify-between gap-3 pt-2 border-t border-border-subtle">
+      <span className="text-xs text-muted-foreground">
+        Halaman {safePage} dari {totalPages}
+      </span>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+        >
+          Sebelumnya
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(safePage + 1)}
+        >
+          Berikutnya
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function MediaWorkspaceDialogs({
+  uploadOpen,
+  setUploadOpen,
+  reviewingAsset,
+  setReviewingAsset,
+  studentOptions,
+  reviewPending,
+  onUploadSuccess,
+  onArchive,
+  onReviewSubmit,
+}: {
+  uploadOpen: boolean;
+  setUploadOpen: (open: boolean) => void;
+  reviewingAsset: MediaAssetDTO | null;
+  setReviewingAsset: (asset: MediaAssetDTO | null) => void;
+  studentOptions: MediaStudentOptionDTO[];
+  reviewPending: boolean;
+  onUploadSuccess: () => void;
+  onArchive: (asset: MediaAssetDTO) => Promise<void>;
+  onReviewSubmit: (
+    asset: MediaAssetDTO,
+    values: MediaReviewFormValues
+  ) => Promise<void>;
+}) {
+  return (
+    <>
+      {uploadOpen && (
+        <MediaUploadDialog
+          open={uploadOpen}
+          onOpenChange={setUploadOpen}
+          studentOptions={studentOptions}
+          onSuccess={onUploadSuccess}
+        />
+      )}
+
+      {Boolean(reviewingAsset) && (
+        <MediaReviewDialog
+          key={reviewingAsset?.id ?? "review"}
+          open={Boolean(reviewingAsset)}
+          onOpenChange={(open) => {
+            if (!open) setReviewingAsset(null);
+          }}
+          asset={reviewingAsset}
+          studentOptions={studentOptions}
+          pending={reviewPending}
+          onArchive={onArchive}
+          onSubmit={async (values) => {
+            if (!reviewingAsset || reviewPending) return;
+            await onReviewSubmit(reviewingAsset, values);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function resolveMediaSummary(
+  summary: MediaWorkspaceSummaryDTO | undefined,
+  assets: MediaAssetDTO[]
+): MediaWorkspaceSummaryDTO {
+  return (
+    summary ?? {
+      totalCount: assets.length,
+      unreviewedCount: assets.filter((a) => !a.privacyReviewed).length,
+      eligibleCount: assets.filter(
+        (a) => a.privacyReviewed && a.eligibleForPublic
+      ).length,
+    }
+  );
+}
+
 export function MediaWorkspaceClient({
   assets,
+  summary,
+  studentOptions = [],
   initialSearch,
   initialCategory,
   initialEligibility,
+  initialPage = 1,
   currentUserId,
   canCreate,
   canReview,
@@ -65,18 +356,16 @@ export function MediaWorkspaceClient({
   const { updateQuery: updateUrl, pathname, router } = useUrlQueryParams();
 
   const [uploadOpen, setUploadOpen] = React.useState(false);
-
-  // Review & Serial Workflow State
   const [reviewingAsset, setReviewingAsset] =
     React.useState<MediaAssetDTO | null>(null);
   const [reviewPending, setReviewPending] = React.useState(false);
-
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "danger" | "warning";
     message: string;
   } | null>(null);
+
   const { checkOnline, withTierCGuard } = useTierCGuard(
-    "Tata Kelola & Persetujuan Laporan",
+    "Dokumentasi",
     (message) => setFeedback({ tone: "warning", message })
   );
 
@@ -92,13 +381,11 @@ export function MediaWorkspaceClient({
     return false;
   }, [reviewingAsset, uploadOpen]);
 
-  const handleRefresh = React.useCallback(() => {
-    router.refresh();
-  }, [router]);
-
-  const handleResetFilters = React.useCallback(() => {
-    router.push(pathname);
-  }, [pathname, router]);
+  const handleRefresh = React.useCallback(() => router.refresh(), [router]);
+  const handleResetFilters = React.useCallback(
+    () => router.push(pathname),
+    [pathname, router]
+  );
 
   const {
     focusedAssetId,
@@ -118,33 +405,32 @@ export function MediaWorkspaceClient({
     onSuccess: handleRefresh,
   });
 
-  const handleQuickApproveClick = React.useCallback(
-    (target: MediaAssetDTO) => {
-      void handleQuickApprove(target);
-    },
-    [handleQuickApprove]
+  const { handleReviewSubmit, handleArchiveAsset } = useMediaWorkspaceActions({
+    router,
+    setReviewingAsset,
+    setReviewPending,
+    setFeedback,
+    withTierCGuard,
+  });
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(effectiveAssets.length / MEDIA_PAGE_SIZE)
+  );
+  const safePage = Math.min(Math.max(1, initialPage), totalPages);
+  const startIdx = (safePage - 1) * MEDIA_PAGE_SIZE;
+  const paginatedAssets = effectiveAssets.slice(
+    startIdx,
+    startIdx + MEDIA_PAGE_SIZE
   );
 
-  const handleReviewClick = React.useCallback((target: MediaAssetDTO) => {
-    setReviewingAsset(target);
-  }, []);
-
-  // Sisa Ditinjau calculation
-  const unreviewedCount = React.useMemo(() => {
-    return effectiveAssets.filter((a) => !a.privacyReviewed).length;
-  }, [effectiveAssets]);
-
-  const eligibleCount = React.useMemo(() => {
-    return effectiveAssets.filter(
-      (a) => a.privacyReviewed && a.eligibleForPublic
-    ).length;
-  }, [effectiveAssets]);
+  const resolvedSummary = resolveMediaSummary(summary, effectiveAssets);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Dokumentasi"
-        description="Kelola dokumentasi foto kegiatan Rumah Belajar pada bucket privat. Dokumentasi wajib lolos tinjauan privasi dengan prinsip pemisahan tugas (pengunggah ≠ peninjau) sebelum layak tampil di publik."
+        description="Kelola dokumentasi foto kegiatan Rumah Belajar pada penyimpanan privat. Dokumentasi wajib lolos tinjauan privasi oleh peninjau lain sebelum layak tampil di publik."
         primaryAction={
           canCreate ? (
             <Button
@@ -159,46 +445,13 @@ export function MediaWorkspaceClient({
         }
       />
 
-      <StatSummary
-        items={[
-          {
-            id: "total",
-            label: "Total dokumentasi",
-            value: `${effectiveAssets.length} berkas`,
-          },
-          {
-            id: "unreviewed",
-            label: "Menunggu tinjauan privasi",
-            value: `${unreviewedCount} berkas`,
-          },
-          {
-            id: "eligible",
-            label: "Layak tayang publik",
-            value: `${eligibleCount} berkas`,
-          },
-        ]}
+      <MediaSummaryCards
+        summary={resolvedSummary}
+        initialEligibility={initialEligibility}
+        onSelectEligibility={(next) =>
+          updateUrl({ eligibility: next, page: null })
+        }
       />
-
-      {/* Sticky Progress & Serial Navigation Toolbar */}
-      <div className="sticky top-0 z-10 -mx-4 px-4 sm:mx-0 sm:px-0 py-2.5 bg-background/95 backdrop-blur-sm border-b border-border flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-foreground">
-            Sisa Ditinjau:
-          </span>
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-warning-soft text-warning-foreground border border-warning/30 tabular-nums">
-            {unreviewedCount} berkas
-          </span>
-          <span className="text-xs text-muted-foreground hidden md:inline ml-2">
-            Shortcut: <kbd className="px-1.5 py-0.5 bg-surface border border-border rounded text-[10px] font-mono">Tab / Panah</kbd> untuk pilih, <kbd className="px-1.5 py-0.5 bg-surface border border-border rounded text-[10px] font-mono">Enter / Space</kbd> untuk setujui cepat.
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-secondary-foreground font-mono">
-            Pemisahan Tugas (SoD) Aktif
-          </span>
-        </div>
-      </div>
 
       {feedback && feedback.tone !== "success" && (
         <FeedbackBanner
@@ -220,9 +473,17 @@ export function MediaWorkspaceClient({
         initialSearch={initialSearch}
         initialCategory={initialCategory}
         initialEligibility={initialEligibility}
-        onUpdateQuery={updateUrl}
+        onUpdateQuery={(next) => updateUrl({ ...next, page: null })}
         onResetAll={handleResetFilters}
       />
+
+      {effectiveAssets.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Menampilkan {startIdx + 1}–
+          {Math.min(startIdx + MEDIA_PAGE_SIZE, effectiveAssets.length)} dari{" "}
+          {effectiveAssets.length} berkas
+        </p>
+      )}
 
       {effectiveAssets.length === 0 ? (
         <EmptyState
@@ -242,78 +503,53 @@ export function MediaWorkspaceClient({
           }
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {effectiveAssets.map((asset, idx) => (
-            <MediaCard
-              key={asset.id}
-              asset={asset}
-              isFocused={focusedAssetId === asset.id}
-              isOwnUpload={asset.uploadedBy === currentUserId}
-              canReview={canReview}
-              cardError={inlineErrors[asset.id]}
-              reviewPending={reviewPending}
-              priority={idx < 2}
-              onFocus={setFocusedAssetId}
-              onQuickApprove={handleQuickApproveClick}
-              onReview={handleReviewClick}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {paginatedAssets.map((asset, idx) => (
+              <MediaCard
+                key={asset.id}
+                asset={asset}
+                isFocused={focusedAssetId === asset.id}
+                isOwnUpload={asset.uploadedBy === currentUserId}
+                canCreate={canCreate}
+                canReview={canReview}
+                cardError={inlineErrors[asset.id]}
+                reviewPending={reviewPending}
+                priority={idx < 2}
+                onFocus={setFocusedAssetId}
+                onQuickApprove={(target) => void handleQuickApprove(target)}
+                onReview={setReviewingAsset}
+                onArchive={(target) => void handleArchiveAsset(target)}
+              />
+            ))}
+          </div>
+
+          <MediaPaginationControls
+            safePage={safePage}
+            totalPages={totalPages}
+            onPageChange={(nextPage) => updateUrl({ page: String(nextPage) })}
+          />
+        </>
       )}
 
-      {uploadOpen && (
-        <MediaUploadDialog
-          open={uploadOpen}
-          onOpenChange={setUploadOpen}
-          onSuccess={() => {
-            setFeedback({
-              tone: "success",
-              message:
-                "Dokumentasi berhasil disimpan di bucket privat dan menunggu tinjauan privasi.",
-            });
-            router.refresh();
-          }}
-        />
-      )}
-
-      {Boolean(reviewingAsset) && (
-        <MediaReviewDialog
-          open={Boolean(reviewingAsset)}
-          onOpenChange={(open) => {
-            if (!open) setReviewingAsset(null);
-          }}
-          asset={reviewingAsset}
-          pending={reviewPending}
-          onSubmit={async (values) => {
-            if (!reviewingAsset || reviewPending) return;
-            const currentAsset = reviewingAsset;
-            await withTierCGuard(async () => {
-              setReviewPending(true);
-              setFeedback(null);
-              try {
-                const res = await reviewMediaAssetPrivacyAction({
-                  mediaId: currentAsset.id,
-                  eligibleForPublic: values.eligibleForPublic,
-                  reviewNotes: values.reviewNotes?.trim() || null,
-                });
-                if (!res.success) {
-                  setFeedback({ tone: "danger", message: res.error.message });
-                  return;
-                }
-                setReviewingAsset(null);
-                setFeedback({
-                  tone: "success",
-                  message:
-                    "Keputusan tinjauan privasi dokumentasi berhasil disimpan dan dicatat dalam jejak audit.",
-                });
-                router.refresh();
-              } finally {
-                setReviewPending(false);
-              }
-            });
-          }}
-        />
-      )}
+      <MediaWorkspaceDialogs
+        uploadOpen={uploadOpen}
+        setUploadOpen={setUploadOpen}
+        reviewingAsset={reviewingAsset}
+        setReviewingAsset={setReviewingAsset}
+        studentOptions={studentOptions}
+        reviewPending={reviewPending}
+        onUploadSuccess={() => {
+          setFeedback({
+            tone: "success",
+            message:
+              "Dokumentasi berhasil disimpan di penyimpanan privat dan menunggu tinjauan privasi.",
+          });
+          router.refresh();
+        }}
+        onArchive={handleArchiveAsset}
+        onReviewSubmit={handleReviewSubmit}
+      />
     </div>
   );
 }

@@ -4,11 +4,16 @@ import { describe, expect, it } from "vitest";
 import { PUBLICATION_STATUS_META } from "@/lib/status";
 import type { SessionUser } from "@/server/auth/session";
 import {
+  authorizeArchivePublication,
   authorizePublishPublicationWithSoD,
+  canArchivePublication,
   canPublishPublicationWithSoD,
 } from "./permissions/publishing-policy";
 import { isValidPublicationTransition } from "./services/publishing-service";
-import { createPublicationSchema } from "./validators/publishing-validator";
+import {
+  createPublicationSchema,
+  updatePublicationDraftSchema,
+} from "./validators/publishing-validator";
 
 const ORG_ID = "01950000-0000-7000-8000-000000000001";
 const UNIT_ID = "01950000-0000-7000-8000-000000000010";
@@ -137,6 +142,48 @@ describe("Publishing Domain — Workflow State Machine, SoD Policy, Labels & Bou
         title: "A",
         category: "BERITA",
         content: "Pendek",
+      }).success
+    ).toBe(false);
+  });
+
+  it("allows APPROVER, REVIEWER, and EDITOR to archive publications, while denying read-only stakeholder", () => {
+    const stakeholderUser: SessionUser = {
+      id: "stakeholder-1",
+      email: "stakeholder@pmki.org",
+      name: "Pemangku Kepentingan",
+      roles: ["STAKEHOLDER"],
+      permissions: ["publication.read"],
+      memberships: [{ organizationId: ORG_ID, serviceUnitId: UNIT_ID }],
+    };
+
+    expect(canArchivePublication(approverUser, UNIT_ID)).toBe(true);
+    expect(authorizeArchivePublication(approverUser, UNIT_ID).success).toBe(
+      true
+    );
+    expect(canArchivePublication(editorUser, UNIT_ID)).toBe(true);
+    expect(canArchivePublication(stakeholderUser, UNIT_ID)).toBe(false);
+    expect(authorizeArchivePublication(stakeholderUser, UNIT_ID).success).toBe(
+      false
+    );
+  });
+
+  it("validates updatePublicationDraftSchema", () => {
+    expect(
+      updatePublicationDraftSchema.safeParse({
+        publicationId: "01950000-0000-7000-8000-000000000123",
+        title: "Pembaruan Kegiatan Belajar Sabtu Ceria",
+        category: "BERITA",
+        content:
+          "Naskah kegiatan literasi dan berhitung yang telah direvisi sesuai catatan tinjauan privasi.",
+      }).success
+    ).toBe(true);
+
+    expect(
+      updatePublicationDraftSchema.safeParse({
+        publicationId: "not-a-uuid",
+        title: "Valid Title Here",
+        category: "BERITA",
+        content: "Isi naskah yang cukup panjang untuk lolos validasi.",
       }).success
     ).toBe(false);
   });

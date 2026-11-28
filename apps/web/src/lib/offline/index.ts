@@ -26,6 +26,7 @@ export type OfflineEntityType = "attendance_session" | "development_note";
 
 export type TierCModule =
   | "Tata Kelola & Persetujuan Laporan"
+  | "Dokumentasi"
   | "Publikasi"
   | "Administrasi & Hak Akses"
   | "Jejak Audit";

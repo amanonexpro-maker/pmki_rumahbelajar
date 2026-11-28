@@ -37,3 +37,9 @@ export interface PublicationDTO {
   updatedAt: string;
 }
 
+export interface PublishingWorkspaceSummaryDTO {
+  totalCount: number;
+  reviewCount: number;
+  publishedCount: number;
+}
+

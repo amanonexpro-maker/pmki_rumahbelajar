@@ -11,6 +11,7 @@ import {
   getMediaSignedUrlTtlSeconds,
 } from "@/server/upload/storage-admin";
 import {
+  authorizeArchiveMediaAsset,
   authorizeCreateMedia,
   authorizeReadMedia,
   authorizeReviewMediaWithSoD,
@@ -22,6 +23,8 @@ import {
   findMediaAssetsByUnitIds,
   findPublicEligibleMediaAssets,
   insertMediaAsset,
+  softArchiveMediaAssetById,
+  summarizeMediaAssetsByUnitIds,
   updateMediaAssetPrivacyStatus,
 } from "../repositories/media-repository";
 import {
@@ -29,8 +32,10 @@ import {
   type CreateUploadUrlResultDTO,
   type MediaAssetDTO,
   type MediaCategoryCode,
+  type MediaWorkspaceSummaryDTO,
 } from "../types/media-types";
 import {
+  archiveMediaAssetSchema,
   confirmMediaUploadSchema,
   createUploadUrlSchema,
   reviewMediaAssetSchema,
@@ -143,6 +148,7 @@ export async function confirmMediaUpload(
     fileSize: parsed.data.fileSize,
     category: parsed.data.category,
     capturedDate: parsed.data.capturedDate ?? null,
+    subjectStudentIds: parsed.data.subjectStudentIds ?? [],
     actorId: user.id,
   });
 
@@ -181,6 +187,7 @@ export async function confirmMediaUpload(
     reviewedAt: null,
     capturedDate: created.capturedDate,
     uploadedBy: created.createdBy,
+    subjectStudentIds: created.subjectStudentIds ?? [],
     createdAt: created.createdAt.toISOString(),
     signedReadUrl: null,
     signedUrlTtlSeconds: null,
@@ -220,15 +227,13 @@ export async function reviewMediaAssetPrivacy(
   );
   if (!authz.success) return authz;
 
+  const effectiveSubjectIds =
+    parsed.data.subjectStudentIds ?? asset.subjectStudentIds ?? [];
+
   // Consent enforcement: if marking eligibleForPublic=true with subject students, all must have GRANTED photo/video consent
-  if (
-    parsed.data.eligibleForPublic &&
-    parsed.data.subjectStudentIds &&
-    parsed.data.subjectStudentIds.length > 0
-  ) {
-    const consentCheck = await verifyAllStudentsHavePhotoVideoConsent(
-      parsed.data.subjectStudentIds
-    );
+  if (parsed.data.eligibleForPublic && effectiveSubjectIds.length > 0) {
+    const consentCheck =
+      await verifyAllStudentsHavePhotoVideoConsent(effectiveSubjectIds);
     if (!consentCheck.allowed) {
       return fail(
         "POLICY_DENIED",
@@ -242,6 +247,7 @@ export async function reviewMediaAssetPrivacy(
     privacyReviewed: true,
     eligibleForPublic: parsed.data.eligibleForPublic,
     reviewerId: user?.id ?? null,
+    subjectStudentIds: parsed.data.subjectStudentIds,
   });
 
   if (!updated) {
@@ -315,10 +321,20 @@ export async function getSignedMediaReadUrl(
     return fail("RESOURCE_NOT_FOUND", "Dokumentasi tidak ditemukan.");
   }
 
-  if (options?.subjectStudentIds && options.subjectStudentIds.length > 0) {
-    const consentCheck = await verifyAllStudentsHavePhotoVideoConsent(
-      options.subjectStudentIds
-    );
+  const effectiveSubjectIds = Array.from(
+    new Set([
+      ...(asset.subjectStudentIds ?? []),
+      ...(options?.subjectStudentIds ?? []),
+    ])
+  );
+  const shouldVerifyConsent =
+    effectiveSubjectIds.length > 0 &&
+    (Boolean(options?.forPublicChannel) ||
+      Boolean(options?.subjectStudentIds?.length));
+
+  if (shouldVerifyConsent) {
+    const consentCheck =
+      await verifyAllStudentsHavePhotoVideoConsent(effectiveSubjectIds);
     if (!consentCheck.allowed) {
       if (asset.eligibleForPublic) {
         await updateMediaAssetPrivacyStatus({
@@ -383,9 +399,12 @@ export async function isMediaAssetEligibleForPublic(
   if (!asset || !asset.privacyReviewed || !asset.eligibleForPublic) {
     return false;
   }
-  if (subjectStudentIds && subjectStudentIds.length > 0) {
+  const effectiveSubjectIds = Array.from(
+    new Set([...(asset.subjectStudentIds ?? []), ...(subjectStudentIds ?? [])])
+  );
+  if (effectiveSubjectIds.length > 0) {
     const check =
-      await verifyAllStudentsHavePhotoVideoConsent(subjectStudentIds);
+      await verifyAllStudentsHavePhotoVideoConsent(effectiveSubjectIds);
     if (!check.allowed) {
       await updateMediaAssetPrivacyStatus({
         mediaId: asset.id,
@@ -450,6 +469,7 @@ export async function listMediaAssetsForWorkspace(
         reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
         capturedDate: row.capturedDate,
         uploadedBy: row.createdBy,
+        subjectStudentIds: row.subjectStudentIds ?? [],
         createdAt: row.createdAt.toISOString(),
         signedReadUrl,
         signedUrlTtlSeconds: ttlSeconds,
@@ -464,6 +484,7 @@ export async function listMediaAssetsForWorkspace(
  * Public Gallery Query (`04 §19`, `11 §15`, ADR-13 D-23, D-29).
  * ONLY returns media assets where `privacyReviewed === true && eligibleForPublic === true`.
  * Unreviewed or internal media assets are physically excluded at the SQL query level.
+ * Live-verifies persisted `subjectStudentIds` photo/video consent and auto-demotes revoked assets.
  * Generates server-side signed read URLs with TTL > page cache revalidate window.
  */
 export async function listPublicGalleryMedia(
@@ -472,8 +493,23 @@ export async function listPublicGalleryMedia(
   const rows = await findPublicEligibleMediaAssets(serviceUnitId);
   const ttlSeconds = getMediaSignedUrlTtlSeconds();
 
-  const items = await Promise.all(
-    rows.map(async (row) => {
+  const resolved = await Promise.all(
+    rows.map(async (row): Promise<MediaAssetDTO | null> => {
+      const subjectIds = row.subjectStudentIds ?? [];
+      if (subjectIds.length > 0) {
+        const consentCheck =
+          await verifyAllStudentsHavePhotoVideoConsent(subjectIds);
+        if (!consentCheck.allowed) {
+          await updateMediaAssetPrivacyStatus({
+            mediaId: row.id,
+            privacyReviewed: row.privacyReviewed,
+            eligibleForPublic: false,
+            reviewerId: row.reviewedBy,
+          });
+          return null;
+        }
+      }
+
       const cat = row.category as MediaCategoryCode;
       const signedReadUrl = await resolveMediaReadUrl(row.filePath, ttlSeconds);
 
@@ -494,6 +530,7 @@ export async function listPublicGalleryMedia(
         reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
         capturedDate: row.capturedDate,
         uploadedBy: row.createdBy,
+        subjectStudentIds: subjectIds,
         createdAt: row.createdAt.toISOString(),
         signedReadUrl,
         signedUrlTtlSeconds: ttlSeconds,
@@ -501,7 +538,7 @@ export async function listPublicGalleryMedia(
     })
   );
 
-  return items;
+  return resolved.filter((item): item is MediaAssetDTO => item !== null);
 }
 
 export async function countUnreviewedMediaForDashboard(
@@ -516,5 +553,73 @@ export async function countUnreviewedMediaForDashboard(
   if (serviceUnitIds.length === 0) return 0;
 
   return countUnreviewedMediaByUnitIds(serviceUnitIds);
+}
+
+export async function archiveMediaAsset(
+  user: SessionUser | null | undefined,
+  rawInput: unknown
+): Promise<ActionResult<{ mediaId: string }>> {
+  const parsed = archiveMediaAssetSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_FAILED",
+      parsed.error.issues[0]?.message ??
+        getHumanErrorMessage("VALIDATION_FAILED")
+    );
+  }
+
+  const asset = await findMediaAssetById(parsed.data.mediaId);
+  if (!asset) {
+    return fail("RESOURCE_NOT_FOUND", "Dokumentasi tidak ditemukan.");
+  }
+
+  const authz = authorizeArchiveMediaAsset(
+    user,
+    asset.serviceUnitId,
+    asset.createdBy
+  );
+  if (!authz.success) return authz;
+
+  const archived = await softArchiveMediaAssetById({
+    mediaId: asset.id,
+    actorId: user?.id ?? "",
+  });
+  if (!archived) {
+    return fail("RESOURCE_NOT_FOUND", "Dokumentasi sudah diarsipkan.");
+  }
+
+  await recordAuditLog({
+    organizationId: asset.organizationId,
+    serviceUnitId: asset.serviceUnitId,
+    actorId: user?.id ?? null,
+    action: "MediaArchived",
+    entityType: "media_asset",
+    entityId: asset.id,
+    description: `Mengarsipkan dokumentasi "${asset.title}" dan menariknya dari kanal publik.`,
+    metadata: {
+      filePath: asset.filePath,
+      previousEligibleForPublic: asset.eligibleForPublic,
+    },
+  });
+
+  return ok({ mediaId: archived.id });
+}
+
+export async function getMediaWorkspaceSummary(
+  user: SessionUser | null | undefined
+): Promise<MediaWorkspaceSummaryDTO> {
+  const authz = authorizeReadMedia(user);
+  if (!authz.success) {
+    return { totalCount: 0, unreviewedCount: 0, eligibleCount: 0 };
+  }
+
+  const serviceUnitIds = Array.from(
+    new Set((user?.memberships ?? []).map((m) => m.serviceUnitId))
+  );
+  if (serviceUnitIds.length === 0) {
+    return { totalCount: 0, unreviewedCount: 0, eligibleCount: 0 };
+  }
+
+  return summarizeMediaAssetsByUnitIds(serviceUnitIds);
 }
 

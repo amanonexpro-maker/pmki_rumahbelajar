@@ -35,8 +35,21 @@ export interface MediaAssetDTO {
   reviewedAt: string | null;
   capturedDate: string | null;
   uploadedBy: string | null;
+  subjectStudentIds?: string[];
   createdAt: string;
   signedReadUrl: string | null;
   signedUrlTtlSeconds: number | null;
+}
+
+export interface MediaStudentOptionDTO {
+  id: string;
+  fullName: string;
+  registrationNumber: string;
+}
+
+export interface MediaWorkspaceSummaryDTO {
+  totalCount: number;
+  unreviewedCount: number;
+  eligibleCount: number;
 }
 

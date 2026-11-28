@@ -13,6 +13,7 @@ export interface MediaUploadMetadata {
   description?: string;
   category: MediaCategoryCode;
   capturedDate: string;
+  subjectStudentIds?: string[];
 }
 
 type AllowedMediaMimeType = "image/jpeg" | "image/png" | "image/webp";
@@ -38,14 +39,11 @@ export function useMediaUpload() {
     };
   }, []);
 
-  const { withTierCGuard } = useTierCGuard(
-    "Tata Kelola & Persetujuan Laporan",
-    (message) => {
-      if (isMountedRef.current) {
-        setUploadError(message);
-      }
+  const { withTierCGuard } = useTierCGuard("Dokumentasi", (message) => {
+    if (isMountedRef.current) {
+      setUploadError(message);
     }
-  );
+  });
 
   const resetError = React.useCallback(() => {
     setUploadError(null);
@@ -103,6 +101,7 @@ export function useMediaUpload() {
             fileSize,
             category: metadata.category,
             capturedDate: metadata.capturedDate || null,
+            subjectStudentIds: metadata.subjectStudentIds ?? [],
           });
 
           if (!confirmRes.success) {

@@ -21,6 +21,22 @@ export interface UseMediaSerialReviewOptions {
   onSuccess: () => void;
 }
 
+function mergeLocalReviews(
+  assets: MediaAssetDTO[],
+  localReviews: Record<string, LocalMediaReviewState>
+): MediaAssetDTO[] {
+  return assets.map((a) => {
+    const local = localReviews[a.id];
+    return local
+      ? {
+          ...a,
+          privacyReviewed: local.privacyReviewed,
+          eligibleForPublic: local.eligibleForPublic,
+        }
+      : a;
+  });
+}
+
 function focusMediaCard(assetId: string) {
   const el = document.getElementById(`media-card-${assetId}`);
   if (el) {
@@ -57,20 +73,10 @@ export function useMediaSerialReview({
     Record<string, string>
   >({});
 
-  // Merge optimistic local review statuses with assets
-  const effectiveAssets = React.useMemo(() => {
-    return assets.map((a) => {
-      const local = localReviews[a.id];
-      if (local) {
-        return {
-          ...a,
-          privacyReviewed: local.privacyReviewed,
-          eligibleForPublic: local.eligibleForPublic,
-        };
-      }
-      return a;
-    });
-  }, [assets, localReviews]);
+  const effectiveAssets = React.useMemo(
+    () => mergeLocalReviews(assets, localReviews),
+    [assets, localReviews]
+  );
 
   // Actionable unreviewed assets (excluding SoD-locked self-uploads)
   const actionableUnreviewed = React.useMemo(() => {

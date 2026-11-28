@@ -73,6 +73,40 @@ export type CreatePublicationFormValues = z.infer<
   typeof createPublicationFormSchema
 >;
 
+export const updatePublicationDraftSchema = z.object({
+  publicationId: z.string().uuid("ID publikasi tidak valid."),
+  title: z
+    .string()
+    .trim()
+    .min(5, "Masukkan judul publikasi (minimal 5 karakter).")
+    .max(180, "Judul publikasi maksimal 180 karakter."),
+  category: z.enum(PUBLICATION_CATEGORY_VALUES, {
+    message: "Pilih kategori publikasi.",
+  }),
+  excerpt: z
+    .string()
+    .trim()
+    .max(400, "Ringkasan maksimal 400 karakter.")
+    .optional()
+    .nullable(),
+  content: z
+    .string()
+    .trim()
+    .min(20, "Tuliskan isi konten publikasi (minimal 20 karakter)."),
+  coverMediaId: z.string().uuid().optional().nullable(),
+  eventDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal kegiatan tidak valid.")
+    .optional()
+    .nullable(),
+  eventLocation: z.string().trim().max(180).optional().nullable(),
+});
+
+export type UpdatePublicationDraftInput = z.infer<
+  typeof updatePublicationDraftSchema
+>;
+
 export const transitionPublicationStatusSchema = z.object({
   publicationId: z.string().uuid("ID publikasi tidak valid."),
   targetStatus: z.enum(PUBLICATION_STATUS_VALUES, {

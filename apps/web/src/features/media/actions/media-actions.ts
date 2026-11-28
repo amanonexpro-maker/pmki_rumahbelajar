@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentSession } from "@/server/auth/session";
 import type { ActionResult } from "@/server/contracts/result";
 import {
+  archiveMediaAsset,
   confirmMediaUpload,
   createMediaUploadUrl,
   reviewMediaAssetPrivacy,
@@ -31,6 +32,7 @@ export async function confirmMediaUploadAction(
   if (result.success) {
     revalidatePath("/workspace/media");
     revalidatePath("/workspace/publishing");
+    revalidatePath("/workspace");
     revalidatePath("/");
     revalidatePath("/kabar");
   }
@@ -51,9 +53,24 @@ export async function reviewMediaAssetPrivacyAction(
   if (result.success) {
     revalidatePath("/workspace/media");
     revalidatePath("/workspace/publishing");
+    revalidatePath("/workspace");
     revalidatePath("/");
     revalidatePath("/kabar");
   }
   return result;
 }
 
+export async function archiveMediaAssetAction(
+  payload: unknown
+): Promise<ActionResult<{ mediaId: string }>> {
+  const session = await getCurrentSession();
+  const result = await archiveMediaAsset(session, payload);
+  if (result.success) {
+    revalidatePath("/workspace/media");
+    revalidatePath("/workspace/publishing");
+    revalidatePath("/workspace");
+    revalidatePath("/");
+    revalidatePath("/kabar");
+  }
+  return result;
+}

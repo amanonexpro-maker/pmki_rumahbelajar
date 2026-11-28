@@ -41,6 +41,7 @@ export const mediaAssets = pgTable(
     }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     capturedDate: date("captured_date"),
+    subjectStudentIds: uuid("subject_student_ids").array().notNull().default([]),
     ...auditColumns,
     ...archiveColumns,
   },

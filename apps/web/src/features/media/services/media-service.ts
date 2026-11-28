@@ -445,6 +445,50 @@ export async function isMediaAssetEligibleForPublic(
   return true;
 }
 
+/**
+ * Ensures a media asset attached to a publication has passed privacy review:
+ * - If already public-eligible, re-verifies live consent.
+ * - If unreviewed or internal, runs full `reviewMediaAssetPrivacy` (enforcing SoD `uploader !== reviewer`,
+ *   student photo/video consent, and audit logging) to promote it into Dokumentasi in one pass.
+ */
+export async function ensureMediaAssetApprovedForPublication(
+  user: SessionUser | null | undefined,
+  mediaId: string,
+  publicScope: "PUBLICATION_ONLY" | "GALLERY_AND_PUBLICATION" = "GALLERY_AND_PUBLICATION",
+  subjectStudentIds?: string[]
+): Promise<ActionResult<{ mediaId: string }>> {
+  const asset = await findMediaAssetById(mediaId);
+  if (!asset) {
+    return fail("RESOURCE_NOT_FOUND", "Dokumentasi lampiran tidak ditemukan.");
+  }
+
+  if (asset.privacyReviewed && asset.eligibleForPublic) {
+    const stillEligible = await isMediaAssetEligibleForPublic(
+      mediaId,
+      subjectStudentIds
+    );
+    if (!stillEligible) {
+      return fail(
+        "POLICY_DENIED",
+        "Persetujuan foto & video peserta didik pada dokumentasi lampiran tidak aktif atau telah dicabut."
+      );
+    }
+    return ok({ mediaId });
+  }
+
+  const reviewRes = await reviewMediaAssetPrivacy(user, {
+    mediaId,
+    publicScope,
+    subjectStudentIds,
+    reviewNotes: "Disetujui melalui tinjauan privasi konten Publikasi.",
+  });
+  if (!reviewRes.success) {
+    return reviewRes;
+  }
+
+  return ok({ mediaId });
+}
+
 export async function listMediaAssetsForWorkspace(
   user: SessionUser | null | undefined,
   filters: { search?: string; category?: string; eligibility?: string } = {}

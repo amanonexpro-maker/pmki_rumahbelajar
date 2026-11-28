@@ -467,7 +467,7 @@ export async function buildContextualDashboardViewModel(
       count: unreviewedMediaCount,
       tone: "learning",
       actionLabel: "Tinjau dokumentasi",
-      href: "/workspace/media",
+      href: "/workspace/publishing?tab=media&eligibility=UNREVIEWED",
       priority: primaryRole === "REVIEWER" ? 2 : 4,
     });
   } else if (hasPerm("consent.read") && revokedOrDeniedConsentCount > 0) {
@@ -629,7 +629,7 @@ export async function buildContextualDashboardViewModel(
     if (hasPerm("media.review")) {
       secondaryAction = {
         label: "Tinjau dokumentasi",
-        href: "/workspace/media",
+        href: "/workspace/publishing?tab=media",
       };
     } else if (hasPerm("publication.read")) {
       secondaryAction = {
@@ -646,8 +646,8 @@ export async function buildContextualDashboardViewModel(
     }
     if (hasPerm("media.create")) {
       secondaryAction = {
-        label: "Unggah dokumentasi",
-        href: "/workspace/media",
+        label: "Arsip dokumentasi",
+        href: "/workspace/publishing?tab=media",
       };
     }
   } else if (primaryRole === "AUDITOR") {

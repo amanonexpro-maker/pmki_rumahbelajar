@@ -3,15 +3,9 @@
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
+import { DatePicker, FormBottomSheet } from "@/components/patterns";
 import {
   Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Input,
   Select,
   SelectContent,
@@ -38,8 +32,7 @@ import {
   type CreatePublicationFormValues,
   type PublicationAttachmentInput,
 } from "../validators/publishing-validator";
-import { PublishingAttachmentsPicker } from "./publishing-attachments-picker";
-import { PublishingCoverPicker } from "./publishing-cover-picker";
+import { PublishingDirectMediaField } from "./publishing-direct-media-field";
 
 export interface PublishingCreateDialogProps {
   open: boolean;
@@ -58,6 +51,8 @@ const DEFAULT_VALUES: CreatePublicationFormValues = {
   excerpt: "",
   content: "",
   coverMediaId: "",
+  eventDate: "",
+  eventLocation: "",
   attachments: [],
 };
 
@@ -92,14 +87,14 @@ function DraftRecoveryBanners({
               aria-hidden="true"
             />
             <span className="font-medium">
-              Draf lokal ditemukan. Konten telah dipulihkan dari perangkat ini.
+              Draf lokal ditemukan dan dipulihkan dari perangkat ini.
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onDismiss}
-              className="text-xs font-semibold underline hover:text-success/80 transition-colors duration-200"
+              className="text-xs font-semibold underline hover:text-success/80 transition-colors"
             >
               Lanjutkan edit
             </button>
@@ -107,9 +102,9 @@ function DraftRecoveryBanners({
             <button
               type="button"
               onClick={onOpenConfirm}
-              className="text-xs font-medium text-danger hover:underline transition-colors duration-200"
+              className="text-xs font-medium text-danger hover:underline transition-colors"
             >
-              Mulai baru (hapus draf)
+              Hapus draf lokal
             </button>
           </div>
         </div>
@@ -118,24 +113,26 @@ function DraftRecoveryBanners({
       {clearConfirmOpen && (
         <div className="rounded-control border border-danger/30 bg-danger-soft p-3 text-xs text-danger space-y-2">
           <p className="font-medium">
-            Apakah Anda yakin ingin menghapus draf lokal ini? Naskah yang belum
-            disimpan akan hilang.
+            Hapus draf lokal ini? Naskah yang belum disimpan ke server akan
+            hilang.
           </p>
           <div className="flex items-center gap-2">
-            <button
+            <Button
               type="button"
+              variant="destructive"
+              size="sm"
               onClick={onConfirmClear}
-              className="px-3 py-1 bg-danger text-danger-foreground rounded-control text-xs font-medium hover:bg-danger-hover transition-colors duration-200"
             >
               Ya, hapus draf
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={onCancelConfirm}
-              className="px-3 py-1 bg-surface border border-border text-foreground rounded-control text-xs font-medium hover:bg-surface-subtle transition-colors duration-200"
             >
               Batal
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -144,20 +141,26 @@ function DraftRecoveryBanners({
 }
 
 function PublishingFormFields({
+  formId,
   control,
   register,
   errors,
+  draftTitle,
+  category,
   eligibleMedia,
   coverMediaId,
   attachments,
   onSelectCover,
   onChangeAttachments,
 }: {
+  formId: string;
   control: ReturnType<typeof useForm<CreatePublicationFormValues>>["control"];
   register: ReturnType<typeof useForm<CreatePublicationFormValues>>["register"];
   errors: ReturnType<
     typeof useForm<CreatePublicationFormValues>
   >["formState"]["errors"];
+  draftTitle: string;
+  category: string;
   eligibleMedia: MediaAssetDTO[];
   coverMediaId: string;
   attachments: PublicationAttachmentInput[];
@@ -168,13 +171,13 @@ function PublishingFormFields({
     <>
       <div className="space-y-1">
         <label
-          htmlFor="pub-title"
+          htmlFor={`${formId}-title`}
           className="block text-xs font-medium text-foreground"
         >
           Judul konten *
         </label>
         <Input
-          id="pub-title"
+          id={`${formId}-title`}
           placeholder="Contoh: Semangat Belajar Matematika Sabtu Ceria di Griya Asih"
           {...register("title")}
         />
@@ -185,7 +188,7 @@ function PublishingFormFields({
 
       <div className="space-y-1">
         <label
-          htmlFor="pub-category"
+          htmlFor={`${formId}-category`}
           className="block text-xs font-medium text-foreground"
         >
           Kategori *
@@ -195,7 +198,7 @@ function PublishingFormFields({
           name="category"
           render={({ field }) => (
             <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger id="pub-category">
+              <SelectTrigger id={`${formId}-category`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]">
@@ -213,27 +216,60 @@ function PublishingFormFields({
         )}
       </div>
 
-      <PublishingCoverPicker
-        eligibleMedia={eligibleMedia}
-        selectedMediaId={coverMediaId}
-        onSelect={onSelectCover}
-      />
+      {category === "AGENDA" && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-control border border-border bg-surface-subtle/50 p-3">
+          <div className="space-y-1">
+            <Controller
+              control={control}
+              name="eventDate"
+              render={({ field }) => (
+                <DatePicker
+                  id={`${formId}-event-date`}
+                  label="Tanggal agenda"
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+            {errors.eventDate && (
+              <p className="text-xs text-danger">{errors.eventDate.message}</p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label
+              htmlFor={`${formId}-event-loc`}
+              className="block text-xs font-medium text-foreground"
+            >
+              Lokasi kegiatan (opsional)
+            </label>
+            <Input
+              id={`${formId}-event-loc`}
+              placeholder="Contoh: Aula Rumah Belajar Griya Asih"
+              {...register("eventLocation")}
+            />
+          </div>
+        </div>
+      )}
 
-      <PublishingAttachmentsPicker
+      <PublishingDirectMediaField
+        draftTitle={draftTitle}
+        draftCategory={category}
         eligibleMedia={eligibleMedia}
+        coverMediaId={coverMediaId}
         attachments={attachments}
-        onChange={onChangeAttachments}
+        onSelectCover={onSelectCover}
+        onChangeAttachments={onChangeAttachments}
       />
 
       <div className="space-y-1">
         <label
-          htmlFor="pub-excerpt"
+          htmlFor={`${formId}-excerpt`}
           className="block text-xs font-medium text-foreground"
         >
           Ringkasan singkat (opsional)
         </label>
         <Input
-          id="pub-excerpt"
+          id={`${formId}-excerpt`}
           placeholder="Ringkasan 1–2 kalimat untuk kartu berita publik..."
           {...register("excerpt")}
         />
@@ -244,13 +280,13 @@ function PublishingFormFields({
 
       <div className="space-y-1">
         <label
-          htmlFor="pub-content"
+          htmlFor={`${formId}-content`}
           className="block text-xs font-medium text-foreground"
         >
           Isi naskah publikasi *
         </label>
         <Textarea
-          id="pub-content"
+          id={`${formId}-content`}
           rows={5}
           placeholder="Tuliskan isi berita atau cerita kegiatan dengan bahasa hangat dan menghormati privasi peserta didik..."
           {...register("content")}
@@ -273,33 +309,6 @@ export function PublishingCreateDialog({
   modalError,
   onClearModalError,
 }: PublishingCreateDialogProps) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {open && (
-        <PublishingCreateForm
-          key={editingPublication?.id ?? "new-draft"}
-          onOpenChange={onOpenChange}
-          editingPublication={editingPublication}
-          eligibleMedia={eligibleMedia}
-          onSubmit={onSubmit}
-          pending={pending}
-          modalError={modalError}
-          onClearModalError={onClearModalError}
-        />
-      )}
-    </Dialog>
-  );
-}
-
-function PublishingCreateForm({
-  onOpenChange,
-  editingPublication,
-  eligibleMedia,
-  onSubmit,
-  pending,
-  modalError,
-  onClearModalError,
-}: Omit<PublishingCreateDialogProps, "open">) {
   const isEditing = Boolean(editingPublication);
   const [initialDraft] = React.useState(() =>
     isEditing ? null : loadLocalPublicationDraft()
@@ -317,6 +326,8 @@ function PublishingCreateForm({
         excerpt: editingPublication.excerpt ?? "",
         content: editingPublication.content,
         coverMediaId: editingPublication.coverMediaId ?? "",
+        eventDate: editingPublication.eventDate ?? "",
+        eventLocation: editingPublication.eventLocation ?? "",
         attachments: (editingPublication.attachments ?? []).map((att) => ({
           mediaId: att.mediaId,
           caption: att.caption ?? "",
@@ -329,6 +340,8 @@ function PublishingCreateForm({
           excerpt: initialDraft.excerpt ?? "",
           content: initialDraft.content ?? "",
           coverMediaId: initialDraft.coverMediaId ?? "",
+          eventDate: "",
+          eventLocation: "",
           attachments: [],
         }
       : DEFAULT_VALUES;
@@ -347,6 +360,7 @@ function PublishingCreateForm({
 
   const watchedValues = useWatch({ control });
   const coverMediaId = watchedValues.coverMediaId ?? "";
+  const category = watchedValues.category ?? "BERITA";
   const attachments = (watchedValues.attachments ??
     []) as PublicationAttachmentInput[];
 
@@ -390,32 +404,56 @@ function PublishingCreateForm({
   }
 
   return (
-    <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-      <DialogHeader>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <DialogTitle>
-            {isEditing ? "Ubah draft konten" : "Tambah draft konten"}
-          </DialogTitle>
-          {!isEditing && hasRecoveredDraft && (
-            <button
-              type="button"
-              onClick={() => setClearConfirmOpen(true)}
-              className="text-xs text-muted-foreground hover:text-danger transition-colors duration-200 inline-flex items-center gap-1"
-            >
-              <ICON_MAP.trash className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Bersihkan draf lokal</span>
-            </button>
-          )}
+    <FormBottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={isEditing ? "Ubah draft konten" : "Tambah draft konten"}
+      description={
+        isEditing
+          ? `Perbarui naskah draft konten publikasi sebelum diajukan ke tinjauan privasi. ${PRIVACY_MESSAGES.auditLogged}`
+          : `Tulis draft konten baru. Konten wajib melalui tinjauan privasi sebelum diterbitkan. ${PRIVACY_MESSAGES.auditLogged}`
+      }
+      dialogClassName="max-w-2xl"
+      footer={(formId, isMobile) => (
+        <div
+          className={
+            isMobile
+              ? "flex flex-col-reverse gap-2 w-full"
+              : "flex items-center justify-end gap-2 w-full"
+          }
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+            disabled={pending}
+            className={isMobile ? "w-full" : undefined}
+          >
+            Batal
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            disabled={pending}
+            className={isMobile ? "w-full" : undefined}
+          >
+            {pending
+              ? "Menyimpan..."
+              : isEditing
+                ? "Simpan perubahan"
+                : "Simpan draft konten"}
+          </Button>
         </div>
-        <DialogDescription>
-          {isEditing
-            ? `Perbarui naskah draft konten publikasi sebelum diajukan ke tinjauan privasi. ${PRIVACY_MESSAGES.auditLogged}`
-            : `Tulis draft konten publikasi baru. Konten akan berstatus Draft konten dan wajib melalui Tinjauan privasi sebelum dapat diterbitkan. ${PRIVACY_MESSAGES.auditLogged}`}
-        </DialogDescription>
-      </DialogHeader>
-
-      <form onSubmit={handleSubmit(handleFormSubmit)} noValidate>
-        <DialogBody className="space-y-4">
+      )}
+    >
+      {(formId) => (
+        <form
+          id={formId}
+          onSubmit={handleSubmit(handleFormSubmit)}
+          noValidate
+          className="space-y-4"
+        >
           {!isEditing && (
             <DraftRecoveryBanners
               hasRecoveredDraft={hasRecoveredDraft}
@@ -438,35 +476,20 @@ function PublishingCreateForm({
           )}
 
           <PublishingFormFields
+            formId={formId}
             control={control}
             register={register}
             errors={errors}
+            draftTitle={watchedValues.title ?? ""}
+            category={category}
             eligibleMedia={eligibleMedia}
             coverMediaId={coverMediaId}
             attachments={attachments}
             onSelectCover={(id) => setValue("coverMediaId", id)}
             onChangeAttachments={(next) => setValue("attachments", next)}
           />
-        </DialogBody>
-
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => onOpenChange(false)}
-            disabled={pending}
-          >
-            Batal
-          </Button>
-          <Button type="submit" variant="primary" disabled={pending}>
-            {pending
-              ? "Menyimpan..."
-              : isEditing
-                ? "Simpan perubahan"
-                : "Simpan draft konten"}
-          </Button>
-        </DialogFooter>
-      </form>
-    </DialogContent>
+        </form>
+      )}
+    </FormBottomSheet>
   );
 }

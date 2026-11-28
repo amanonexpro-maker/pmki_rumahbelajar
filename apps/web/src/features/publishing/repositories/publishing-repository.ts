@@ -40,9 +40,15 @@ export async function findPublicationsByUnitIds(params: {
   ];
 
   if (params.status && params.status !== "ALL") {
-    conditions.push(
-      eq(publications.status, params.status as PublicationStatus)
-    );
+    if (params.status === "IN_REVIEW_OR_APPROVED") {
+      conditions.push(
+        inArray(publications.status, ["DRAFT", "PRIVACY_REVIEW", "APPROVED"])
+      );
+    } else {
+      conditions.push(
+        eq(publications.status, params.status as PublicationStatus)
+      );
+    }
   }
   if (params.category && params.category !== "ALL") {
     conditions.push(eq(publications.category, params.category));
@@ -221,7 +227,11 @@ export async function summarizePublicationsByUnitIds(
   let reviewCount = 0;
   let publishedCount = 0;
   for (const row of rows) {
-    if (row.status === "PRIVACY_REVIEW" || row.status === "APPROVED") {
+    if (
+      row.status === "DRAFT" ||
+      row.status === "PRIVACY_REVIEW" ||
+      row.status === "APPROVED"
+    ) {
       reviewCount += 1;
     } else if (row.status === "PUBLISHED") {
       publishedCount += 1;

@@ -9,6 +9,7 @@ export {
   confirmMediaUpload,
   countUnreviewedMediaForDashboard,
   createMediaUploadUrl,
+  ensureMediaAssetApprovedForPublication,
   getMediaWorkspaceSummary,
   getSignedMediaReadUrl,
   isMediaAssetEligibleForPublic,

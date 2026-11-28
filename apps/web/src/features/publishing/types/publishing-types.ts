@@ -42,6 +42,7 @@ export interface PublicationDTO {
   eventDate: string | null;
   eventLocation: string | null;
   authorId: string | null;
+  authorName?: string | null;
   createdAt: string;
   updatedAt: string;
 }

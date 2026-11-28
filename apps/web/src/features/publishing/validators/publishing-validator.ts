@@ -82,6 +82,13 @@ export const createPublicationFormSchema = z.object({
     .trim()
     .min(20, "Tuliskan isi konten publikasi (minimal 20 karakter)."),
   coverMediaId: z.string().optional(),
+  eventDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal kegiatan tidak valid.")
+    .optional()
+    .or(z.literal("")),
+  eventLocation: z.string().trim().max(180).optional(),
   attachments: z.array(publicationAttachmentInputSchema).max(12).optional(),
 });
 
@@ -129,6 +136,9 @@ export const transitionPublicationStatusSchema = z.object({
   targetStatus: z.enum(PUBLICATION_STATUS_VALUES, {
     message: "Pilih status publikasi tujuan.",
   }),
+  mediaPublicScope: z
+    .enum(["PUBLICATION_ONLY", "GALLERY_AND_PUBLICATION"])
+    .optional(),
   subjectStudentIds: z.array(z.string().uuid()).optional(),
   notes: z.string().trim().max(500).optional().nullable(),
 });

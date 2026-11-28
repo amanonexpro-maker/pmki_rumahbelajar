@@ -1,6 +1,8 @@
 import { recordAuditLog, recordDomainAuditEvent } from "@/features/audit";
 import { verifyAllStudentsHavePhotoVideoConsent } from "@/features/consent";
+import { getUserNamesByIds } from "@/features/identity";
 import {
+  ensureMediaAssetApprovedForPublication,
   getSignedMediaReadUrl,
   isMediaAssetEligibleForPublic,
 } from "@/features/media";
@@ -384,32 +386,52 @@ export async function transitionPublicationStatus(
       }
     }
 
-    if (post.coverMediaId) {
-      const mediaEligible = await isMediaAssetEligibleForPublic(
-        post.coverMediaId,
-        parsed.data.subjectStudentIds
-      );
-      if (!mediaEligible) {
-        return fail(
-          "POLICY_DENIED",
-          "Dokumentasi sampul belum lolos tinjauan privasi atau tidak layak publik. Tinjau dokumentasi terlebih dahulu."
-        );
-      }
-    }
-
     const attachments = await findPublicationAttachmentsByPublicationIds([
       post.id,
     ]);
-    for (const att of attachments) {
-      const attEligible = await isMediaAssetEligibleForPublic(
-        att.mediaId,
-        parsed.data.subjectStudentIds
-      );
-      if (!attEligible) {
-        return fail(
-          "POLICY_DENIED",
-          "Publikasi tidak dapat disetujui atau diterbitkan karena terdapat foto sisipan yang belum lolos tinjauan privasi atau izinnya telah dicabut."
+
+    if (targetStatus === "APPROVED" && parsed.data.mediaPublicScope) {
+      const targetScope = parsed.data.mediaPublicScope;
+      const allMediaIds = [
+        ...(post.coverMediaId ? [post.coverMediaId] : []),
+        ...attachments.map((att) => att.mediaId),
+      ];
+      for (const mediaId of allMediaIds) {
+        const approveMediaRes = await ensureMediaAssetApprovedForPublication(
+          user,
+          mediaId,
+          targetScope,
+          parsed.data.subjectStudentIds
         );
+        if (!approveMediaRes.success) {
+          return approveMediaRes;
+        }
+      }
+    } else {
+      if (post.coverMediaId) {
+        const mediaEligible = await isMediaAssetEligibleForPublic(
+          post.coverMediaId,
+          parsed.data.subjectStudentIds
+        );
+        if (!mediaEligible) {
+          return fail(
+            "POLICY_DENIED",
+            "Dokumentasi sampul belum lolos tinjauan privasi atau tidak layak publik. Tinjau dokumentasi terlebih dahulu."
+          );
+        }
+      }
+
+      for (const att of attachments) {
+        const attEligible = await isMediaAssetEligibleForPublic(
+          att.mediaId,
+          parsed.data.subjectStudentIds
+        );
+        if (!attEligible) {
+          return fail(
+            "POLICY_DENIED",
+            "Publikasi tidak dapat disetujui atau diterbitkan karena terdapat foto sisipan yang belum lolos tinjauan privasi atau izinnya telah dicabut."
+          );
+        }
       }
     }
   }
@@ -496,12 +518,38 @@ export async function listPublicationsForWorkspace(
   });
 
   const searchLower = filters.search?.trim().toLowerCase() ?? "";
-  const filteredRows = rows.filter(
-    (row) =>
-      !searchLower ||
-      row.title.toLowerCase().includes(searchLower) ||
-      (row.excerpt ?? "").toLowerCase().includes(searchLower)
+  const PUBLICATION_SORT_PRIORITY: Record<PublicationStatus, number> = {
+    APPROVED: 0,
+    PRIVACY_REVIEW: 1,
+    DRAFT: 2,
+    PUBLISHED: 3,
+    ARCHIVED: 4,
+  };
+  const filteredRows = rows
+    .filter(
+      (row) =>
+        !searchLower ||
+        row.title.toLowerCase().includes(searchLower) ||
+        (row.excerpt ?? "").toLowerCase().includes(searchLower)
+    )
+    .sort((a, b) => {
+      const prioA =
+        PUBLICATION_SORT_PRIORITY[a.status as PublicationStatus] ?? 99;
+      const prioB =
+        PUBLICATION_SORT_PRIORITY[b.status as PublicationStatus] ?? 99;
+      if (prioA !== prioB) return prioA - prioB;
+      return b.updatedAt.getTime() - a.updatedAt.getTime();
+    });
+
+  const authorIds = Array.from(
+    new Set(
+      filteredRows
+        .map((row) => row.createdBy)
+        .filter((id): id is string => Boolean(id))
+    )
   );
+  const authorNameMap =
+    authorIds.length > 0 ? await getUserNamesByIds(authorIds) : new Map();
 
   const attachmentRows = await findPublicationAttachmentsByPublicationIds(
     filteredRows.map((row) => row.id)
@@ -549,12 +597,16 @@ export async function listPublicationsForWorkspace(
               signedUrl = wsRes.data.signedUrl;
             }
           }
+          const requiresAlreadyPublic =
+            row.status === "APPROVED" || row.status === "PUBLISHED";
           return {
             mediaId: att.mediaId,
             caption: att.caption,
             sortOrder: att.sortOrder,
             signedUrl,
-            isEligible: publicRes.success,
+            isEligible: requiresAlreadyPublic
+              ? publicRes.success
+              : Boolean(signedUrl) || publicRes.success,
           };
         })
       );
@@ -578,6 +630,9 @@ export async function listPublicationsForWorkspace(
         eventDate: row.eventDate,
         eventLocation: row.eventLocation,
         authorId: row.createdBy,
+        authorName: row.createdBy
+          ? (authorNameMap.get(row.createdBy) ?? null)
+          : null,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       };

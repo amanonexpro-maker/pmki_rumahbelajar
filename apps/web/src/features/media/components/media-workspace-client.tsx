@@ -61,6 +61,7 @@ export interface MediaWorkspaceClientProps {
   currentUserId: string;
   canCreate: boolean;
   canReview: boolean;
+  resetHref?: string;
 }
 
 function MediaSummaryCards({
@@ -445,6 +446,7 @@ export function MediaWorkspaceClient({
   currentUserId,
   canCreate,
   canReview,
+  resetHref,
 }: MediaWorkspaceClientProps) {
   const { updateQuery: updateUrl, pathname, router } = useUrlQueryParams();
 
@@ -478,8 +480,8 @@ export function MediaWorkspaceClient({
 
   const handleRefresh = React.useCallback(() => router.refresh(), [router]);
   const handleResetFilters = React.useCallback(
-    () => router.push(pathname),
-    [pathname, router]
+    () => router.push(resetHref ?? pathname),
+    [pathname, resetHref, router]
   );
 
   const {

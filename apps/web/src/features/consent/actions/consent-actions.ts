@@ -27,7 +27,6 @@ export async function updateStudentConsentAction(
     revalidatePath("/workspace/consent");
     revalidatePath("/workspace/students");
     revalidatePath("/workspace/development");
-    revalidatePath("/workspace/media");
     revalidatePath("/workspace/publishing");
     revalidatePath(`/workspace/students/${result.data.studentId}`);
     revalidatePath("/");

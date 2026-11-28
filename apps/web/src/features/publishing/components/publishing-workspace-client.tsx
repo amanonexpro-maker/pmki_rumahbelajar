@@ -84,18 +84,20 @@ function PublishingSummaryCards({
       warningAccent: false,
     },
     {
-      id: "PRIVACY_REVIEW",
-      label: "Tinjauan & siap terbit",
+      id: "IN_REVIEW_OR_APPROVED",
+      label: "Dalam proses",
       count: summary.reviewCount,
       unit: "konten",
       icon: Clock,
       active:
-        initialStatus === "PRIVACY_REVIEW" || initialStatus === "APPROVED",
+        initialStatus === "IN_REVIEW_OR_APPROVED" ||
+        initialStatus === "PRIVACY_REVIEW" ||
+        initialStatus === "APPROVED",
       warningAccent: summary.reviewCount > 0,
     },
     {
       id: "PUBLISHED",
-      label: "Tayang publik",
+      label: "Tayang",
       count: summary.publishedCount,
       unit: "konten",
       icon: Globe,
@@ -196,6 +198,14 @@ function usePublishingActions({
                   excerpt: values.excerpt?.trim() || null,
                   content: values.content,
                   coverMediaId: values.coverMediaId || null,
+                  eventDate:
+                    values.category === "AGENDA"
+                      ? values.eventDate?.trim() || null
+                      : null,
+                  eventLocation:
+                    values.category === "AGENDA"
+                      ? values.eventLocation?.trim() || null
+                      : null,
                   attachments: values.attachments ?? [],
                 })
               : await createPublicationDraftAction({
@@ -204,6 +214,14 @@ function usePublishingActions({
                   excerpt: values.excerpt?.trim() || null,
                   content: values.content,
                   coverMediaId: values.coverMediaId || null,
+                  eventDate:
+                    values.category === "AGENDA"
+                      ? values.eventDate?.trim() || null
+                      : null,
+                  eventLocation:
+                    values.category === "AGENDA"
+                      ? values.eventLocation?.trim() || null
+                      : null,
                   attachments: values.attachments ?? [],
                 });
 
@@ -238,7 +256,8 @@ function usePublishingActions({
     async (
       publicationId: string,
       targetStatus: PublicationStatus,
-      notes?: string
+      notes?: string,
+      mediaPublicScope?: "PUBLICATION_ONLY" | "GALLERY_AND_PUBLICATION"
     ): Promise<boolean> => {
       if (pending) return false;
 
@@ -249,6 +268,7 @@ function usePublishingActions({
           const res = await transitionPublicationStatusAction({
             publicationId,
             targetStatus,
+            mediaPublicScope,
             notes: notes ?? null,
           });
           if (!res.success) {
@@ -321,6 +341,95 @@ function PublishingPaginationControls({
         </Button>
       </div>
     </div>
+  );
+}
+
+function PublishingListSection({
+  paginatedPublications,
+  currentUserId,
+  canCreate,
+  canReview,
+  canPublish,
+  canArchive,
+  pending,
+  safePage,
+  totalPages,
+  onSelect,
+  onEditDraft,
+  onTransition,
+  onPageChange,
+}: {
+  paginatedPublications: PublicationDTO[];
+  currentUserId: string;
+  canCreate: boolean;
+  canReview: boolean;
+  canPublish: boolean;
+  canArchive: boolean;
+  pending: boolean;
+  safePage: number;
+  totalPages: number;
+  onSelect: (post: PublicationDTO) => void;
+  onEditDraft: (post: PublicationDTO) => void;
+  onTransition: (
+    publicationId: string,
+    targetStatus: PublicationStatus,
+    notes?: string,
+    mediaPublicScope?: "PUBLICATION_ONLY" | "GALLERY_AND_PUBLICATION"
+  ) => void;
+  onPageChange: (nextPage: number) => void;
+}) {
+  return (
+    <>
+      <div className="space-y-3">
+        {paginatedPublications.map((post, idx) => {
+          const prev = idx > 0 ? paginatedPublications[idx - 1] : null;
+          const isPostPublished = post.status === "PUBLISHED";
+          const isPrevPublished = prev?.status === "PUBLISHED";
+          const showUnpublishedHeader = idx === 0 && !isPostPublished;
+          const showPublishedHeader =
+            isPostPublished && (idx === 0 || !isPrevPublished);
+
+          return (
+            <React.Fragment key={post.id}>
+              {showUnpublishedHeader && (
+                <p className="text-xs font-semibold text-secondary-foreground pt-1">
+                  Belum tayang &amp; dalam proses editorial
+                </p>
+              )}
+              {showPublishedHeader && (
+                <p
+                  className={
+                    idx > 0
+                      ? "text-xs font-semibold text-secondary-foreground pt-3 border-t border-border-subtle"
+                      : "text-xs font-semibold text-secondary-foreground pt-1"
+                  }
+                >
+                  Sudah tayang di publik
+                </p>
+              )}
+              <PublishingItemCard
+                publication={post}
+                currentUserId={currentUserId}
+                canCreate={canCreate}
+                canReview={canReview}
+                canPublish={canPublish}
+                canArchive={canArchive}
+                pending={pending}
+                onSelect={onSelect}
+                onEditDraft={onEditDraft}
+                onTransition={onTransition}
+              />
+            </React.Fragment>
+          );
+        })}
+      </div>
+
+      <PublishingPaginationControls
+        safePage={safePage}
+        totalPages={totalPages}
+        onPageChange={onPageChange}
+      />
+    </>
   );
 }
 
@@ -407,7 +516,7 @@ export function PublishingWorkspaceClient({
     <div className="space-y-5">
       <PageHeader
         title="Publikasi"
-        description="Kelola alur editorial berita dan kegiatan Rumah Belajar: Draft konten → Tinjauan privasi → Disetujui editorial → Tayang di publik (penulis ≠ penerbit)."
+        description="Susun, tinjau privasi, dan tayangkan berita serta agenda kegiatan Rumah Belajar."
         primaryAction={
           canCreate ? (
             <Button
@@ -477,31 +586,21 @@ export function PublishingWorkspaceClient({
           }
         />
       ) : (
-        <>
-          <div className="space-y-4">
-            {paginatedPublications.map((post) => (
-              <PublishingItemCard
-                key={post.id}
-                publication={post}
-                currentUserId={currentUserId}
-                canCreate={canCreate}
-                canReview={canReview}
-                canPublish={canPublish}
-                canArchive={canArchive}
-                pending={pending}
-                onSelect={setSelectedPublication}
-                onEditDraft={handleOpenEditDialog}
-                onTransition={handleTransition}
-              />
-            ))}
-          </div>
-
-          <PublishingPaginationControls
-            safePage={safePage}
-            totalPages={totalPages}
-            onPageChange={(nextPage) => updateUrl({ page: String(nextPage) })}
-          />
-        </>
+        <PublishingListSection
+          paginatedPublications={paginatedPublications}
+          currentUserId={currentUserId}
+          canCreate={canCreate}
+          canReview={canReview}
+          canPublish={canPublish}
+          canArchive={canArchive}
+          pending={pending}
+          safePage={safePage}
+          totalPages={totalPages}
+          onSelect={setSelectedPublication}
+          onEditDraft={handleOpenEditDialog}
+          onTransition={handleTransition}
+          onPageChange={(nextPage) => updateUrl({ page: String(nextPage) })}
+        />
       )}
 
       <PublishingDetailSheet

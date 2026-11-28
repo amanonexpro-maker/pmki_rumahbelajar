@@ -9,6 +9,7 @@ const {
   mockUpdatePublicationStatusById,
   mockGetSignedMediaReadUrl,
   mockIsMediaAssetEligibleForPublic,
+  mockEnsureMediaAssetApprovedForPublication,
   mockRecordAuditLog,
   mockRecordDomainAuditEvent,
 } = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const {
   mockUpdatePublicationStatusById: vi.fn(),
   mockGetSignedMediaReadUrl: vi.fn(),
   mockIsMediaAssetEligibleForPublic: vi.fn(),
+  mockEnsureMediaAssetApprovedForPublication: vi.fn(),
   mockRecordAuditLog: vi.fn(),
   mockRecordDomainAuditEvent: vi.fn(),
 }));
@@ -40,6 +42,8 @@ vi.mock("./repositories/publishing-repository", () => ({
 vi.mock("@/features/media", () => ({
   getSignedMediaReadUrl: mockGetSignedMediaReadUrl,
   isMediaAssetEligibleForPublic: mockIsMediaAssetEligibleForPublic,
+  ensureMediaAssetApprovedForPublication:
+    mockEnsureMediaAssetApprovedForPublication,
 }));
 
 vi.mock("@/features/consent", () => ({
@@ -52,6 +56,12 @@ vi.mock("@/features/consent", () => ({
 vi.mock("@/features/audit", () => ({
   recordAuditLog: mockRecordAuditLog,
   recordDomainAuditEvent: mockRecordDomainAuditEvent,
+}));
+
+vi.mock("@/features/identity", () => ({
+  getUserNamesByIds: vi
+    .fn()
+    .mockResolvedValue(new Map([["editor-1", "Ms. Lilian"]])),
 }));
 
 import {
@@ -253,6 +263,13 @@ describe("Publishing Service — RBAC, Cover URL Fallback & Edit Draft", () => {
       expect(conflictRes.error.code).toBe("RESOURCE_CONFLICT");
     }
   });
+});
+
+describe("Publishing Service — Attachment Gates, One-Pass Media Approval & Operational Sorting", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockFindPublicationAttachmentsByPublicationIds.mockResolvedValue([]);
+  });
 
   it("blocks APPROVING a publication if any attached photo fails public eligibility check", async () => {
     const ATT_MEDIA_ID = "01950000-0000-7000-8000-000000000901";
@@ -280,6 +297,66 @@ describe("Publishing Service — RBAC, Cover URL Fallback & Edit Draft", () => {
       expect(res.error.code).toBe("POLICY_DENIED");
     }
     expect(mockUpdatePublicationStatusById).not.toHaveBeenCalled();
+
+    // One-pass review: passing explicit `mediaPublicScope` approves attached media into Dokumentasi
+    mockFindPublicationById.mockResolvedValueOnce(
+      makePostRow({ status: "PRIVACY_REVIEW", coverMediaId: ATT_MEDIA_ID })
+    );
+    mockFindPublicationAttachmentsByPublicationIds.mockResolvedValueOnce([]);
+    mockEnsureMediaAssetApprovedForPublication.mockResolvedValueOnce({
+      success: true,
+      data: { mediaId: ATT_MEDIA_ID },
+    });
+    mockUpdatePublicationStatusById.mockResolvedValueOnce(
+      makePostRow({ status: "APPROVED", coverMediaId: ATT_MEDIA_ID })
+    );
+
+    const onePassRes = await transitionPublicationStatus(reviewerUser, {
+      publicationId: POST_ID,
+      targetStatus: "APPROVED",
+      mediaPublicScope: "GALLERY_AND_PUBLICATION",
+    });
+    expect(onePassRes.success).toBe(true);
+    expect(mockEnsureMediaAssetApprovedForPublication).toHaveBeenCalledWith(
+      reviewerUser,
+      ATT_MEDIA_ID,
+      "GALLERY_AND_PUBLICATION",
+      undefined
+    );
+  });
+
+  it("sorts workspace publications with unpublished/in-progress items before published items and resolves authorName", async () => {
+    mockFindPublicationsByUnitIds.mockResolvedValueOnce([
+      makePostRow({
+        id: "post-published",
+        title: "Sudah Tayang",
+        status: "PUBLISHED",
+        coverMediaId: null,
+      }),
+      makePostRow({
+        id: "post-draft",
+        title: "Masih Draft",
+        status: "DRAFT",
+        coverMediaId: null,
+      }),
+      makePostRow({
+        id: "post-approved",
+        title: "Siap Terbit",
+        status: "APPROVED",
+        coverMediaId: null,
+      }),
+    ]);
+
+    const res = await listPublicationsForWorkspace(editorUser);
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.data.map((p) => p.id)).toEqual([
+        "post-approved",
+        "post-draft",
+        "post-published",
+      ]);
+      expect(res.data[0]?.authorName).toBe("Ms. Lilian");
+    }
   });
 });
 

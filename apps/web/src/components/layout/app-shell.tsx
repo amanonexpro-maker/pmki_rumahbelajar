@@ -7,7 +7,6 @@ import {
   CalendarCheck,
   FileCheck2,
   History,
-  Image as ImageIcon,
   LayoutDashboard,
   Newspaper,
   Settings,
@@ -88,18 +87,11 @@ export const DEFAULT_WORKSPACE_NAV: SidebarNavGroup[] = [
         requiredPermission: "consent.read",
       },
       {
-        id: "media",
-        label: "Dokumentasi",
-        href: "/workspace/media",
-        icon: ImageIcon,
-        requiredPermission: "media.read",
-      },
-      {
         id: "publishing",
         label: "Publikasi",
         href: "/workspace/publishing",
         icon: Newspaper,
-        requiredPermission: "publication.read",
+        requiredPermissions: ["publication.read", "media.read"],
       },
       {
         id: "reports",

@@ -17,6 +17,10 @@ export interface PublishingFilterBarProps {
 
 const STATUS_OPTIONS = [
   { value: "ALL", label: "Semua status publikasi" },
+  {
+    value: "IN_REVIEW_OR_APPROVED",
+    label: "Dalam tinjauan & siap terbit",
+  },
   { value: "DRAFT", label: PUBLICATION_STATUS_META.DRAFT.label },
   {
     value: "PRIVACY_REVIEW",

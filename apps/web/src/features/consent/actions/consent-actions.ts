@@ -23,7 +23,10 @@ export async function updateStudentConsentAction(
   const session = await getCurrentSession();
   const result = await updateStudentConsent(session, payload);
   if (result.success) {
+    revalidatePath("/workspace");
     revalidatePath("/workspace/consent");
+    revalidatePath("/workspace/students");
+    revalidatePath("/workspace/development");
     revalidatePath("/workspace/media");
     revalidatePath("/workspace/publishing");
     revalidatePath(`/workspace/students/${result.data.studentId}`);

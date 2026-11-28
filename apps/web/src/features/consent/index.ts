@@ -31,6 +31,10 @@ export {
   type UpdateStudentConsentInput,
 } from "./validators/consent-validator";
 
-export type { StudentConsentRecordDTO } from "./types/consent-types";
+export type {
+  ConsentWorkspaceListResultDTO,
+  ConsentWorkspaceSummaryDTO,
+  StudentConsentRecordDTO,
+} from "./types/consent-types";
 export { ConsentWorkspaceClient } from "./components/consent-workspace-client";
 

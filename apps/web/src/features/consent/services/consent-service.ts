@@ -1,5 +1,5 @@
 import { recordDomainAuditEvent } from "@/features/audit";
-import { listStudentsForWorkspace } from "@/features/students";
+import { getStudentSummariesByIds } from "@/features/students";
 import { getHumanErrorMessage } from "@/lib/messages";
 import { CONSENT_STATUS_META, type ConsentStatus } from "@/lib/status";
 import type { SessionUser } from "@/server/auth/session";
@@ -18,7 +18,10 @@ import {
   updateConsentRecordById,
   type UpsertStudentConsentInput,
 } from "../repositories/consent-repository";
-import type { StudentConsentRecordDTO } from "../types/consent-types";
+import type {
+  ConsentWorkspaceListResultDTO,
+  StudentConsentRecordDTO,
+} from "../types/consent-types";
 import { updateStudentConsentSchema } from "../validators/consent-validator";
 
 /**
@@ -98,8 +101,13 @@ export async function verifyAllStudentsHavePhotoVideoConsent(
 
 export async function listConsentsForWorkspace(
   user: SessionUser | null | undefined,
-  filters: { search?: string; photoVideoStatus?: string } = {}
-): Promise<ActionResult<StudentConsentRecordDTO[]>> {
+  filters: {
+    search?: string;
+    photoVideoStatus?: string;
+    personalDataStatus?: string;
+    revokedOnly?: boolean;
+  } = {}
+): Promise<ActionResult<ConsentWorkspaceListResultDTO>> {
   const authz = authorizeReadConsents(user);
   if (!authz.success) return authz;
 
@@ -110,18 +118,29 @@ export async function listConsentsForWorkspace(
     return fail("SCOPE_DENIED", getHumanErrorMessage("SCOPE_DENIED"));
   }
 
-  const [rows, studentsRes] = await Promise.all([
-    findConsentsByServiceUnitIds(serviceUnitIds),
-    listStudentsForWorkspace(user, { pageSize: 50 }),
-  ]);
-
-  const studentById = new Map(
-    (studentsRes.success ? studentsRes.data.items : []).map((s) => [s.id, s])
+  const rows = await findConsentsByServiceUnitIds(serviceUnitIds);
+  const studentSummaries = await getStudentSummariesByIds(
+    rows.map((r) => r.studentId)
   );
+  const studentById = new Map(studentSummaries.map((s) => [s.id, s]));
+
+  // Compute unit-wide summary BEFORE applying search/status filters
+  const summary = {
+    totalCount: rows.length,
+    photoGrantedCount: rows.filter((r) => r.photoVideoConsent === "GRANTED")
+      .length,
+    personalDataRevokedCount: rows.filter(
+      (r) => r.personalDataConsent === "REVOKED"
+    ).length,
+    revokedCount: rows.filter(
+      (r) =>
+        r.personalDataConsent === "REVOKED" || r.photoVideoConsent === "REVOKED"
+    ).length,
+  };
 
   const searchLower = filters.search?.trim().toLowerCase() ?? "";
 
-  const mapped: StudentConsentRecordDTO[] = rows
+  const items: StudentConsentRecordDTO[] = rows
     .map((row) => {
       const st = studentById.get(row.studentId);
       const allowEvidence = canReadConfidentialConsentEvidence(
@@ -146,18 +165,31 @@ export async function listConsentsForWorkspace(
       };
     })
     .filter((item) => {
-      const matchesStatus =
+      const matchesRevoked =
+        !filters.revokedOnly ||
+        item.personalDataConsent === "REVOKED" ||
+        item.photoVideoConsent === "REVOKED";
+      const matchesPhotoStatus =
         !filters.photoVideoStatus ||
         filters.photoVideoStatus === "ALL" ||
         item.photoVideoConsent === filters.photoVideoStatus;
+      const matchesDataStatus =
+        !filters.personalDataStatus ||
+        filters.personalDataStatus === "ALL" ||
+        item.personalDataConsent === filters.personalDataStatus;
       const matchesSearch =
         !searchLower ||
         item.studentFullName.toLowerCase().includes(searchLower) ||
         item.studentRegistrationNumber.toLowerCase().includes(searchLower);
-      return matchesStatus && matchesSearch;
+      return (
+        matchesRevoked &&
+        matchesPhotoStatus &&
+        matchesDataStatus &&
+        matchesSearch
+      );
     });
 
-  return ok(mapped);
+  return ok({ items, summary });
 }
 
 export async function updateStudentConsent(

@@ -18,6 +18,9 @@ interface ConsentPageProps {
   searchParams: Promise<{
     search?: string;
     photoStatus?: string;
+    dataStatus?: string;
+    revoked?: string;
+    page?: string;
   }>;
 }
 
@@ -32,10 +35,17 @@ export default async function WorkspaceConsentPage({
   const primaryUnitId = session.memberships[0]?.serviceUnitId;
   const search = resolvedParams.search ?? "";
   const photoStatus = resolvedParams.photoStatus ?? "ALL";
+  const dataStatus = resolvedParams.dataStatus ?? "ALL";
+  const revokedOnly = resolvedParams.revoked === "1";
+  const parsedPage = Number.parseInt(resolvedParams.page ?? "1", 10);
+  const initialPage =
+    Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
   const listRes = await listConsentsForWorkspace(session, {
     search,
     photoVideoStatus: photoStatus,
+    personalDataStatus: dataStatus,
+    revokedOnly,
   });
 
   if (!listRes.success) {
@@ -56,9 +66,13 @@ export default async function WorkspaceConsentPage({
 
   return (
     <ConsentWorkspaceClient
-      consents={listRes.data}
+      consents={listRes.data.items}
+      summary={listRes.data.summary}
       initialSearch={search}
       initialPhotoStatus={photoStatus}
+      initialDataStatus={dataStatus}
+      initialRevokedOnly={revokedOnly}
+      initialPage={initialPage}
       canUpdate={canUpdate}
     />
   );

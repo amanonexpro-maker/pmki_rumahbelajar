@@ -19,10 +19,12 @@ export {
   archiveStudentsBulk,
   countStudentsForDashboard,
   getStudentDetailForWorkspace,
+  getStudentSummariesByIds,
   listStudentsForWorkspace,
   restoreStudent,
   restoreStudentsBulk,
   updateStudentProfile,
+  type StudentConsentSummaryDTO,
 } from "./services/student-service";
 
 export {

@@ -613,3 +613,30 @@ export async function restoreStudentsBulk(
   });
 }
 
+export interface StudentConsentSummaryDTO {
+  id: string;
+  fullName: string;
+  registrationNumber: string;
+  educationLevelLabel: string;
+}
+
+/**
+ * Targeted cross-domain lookup of non-confidential student display metadata by IDs.
+ * Used by authorized domains (e.g. Consent) without artificial pagination caps.
+ */
+export async function getStudentSummariesByIds(
+  studentIds: string[]
+): Promise<StudentConsentSummaryDTO[]> {
+  const uniqueIds = Array.from(new Set(studentIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return [];
+  const rows = await findStudentRowsByIds(uniqueIds);
+  return rows.map((r) => ({
+    id: r.id,
+    fullName: r.fullName,
+    registrationNumber: r.registrationNumber,
+    educationLevelLabel:
+      EDUCATION_LEVEL_LABELS[r.educationLevel as EducationLevelCode] ??
+      r.educationLevel,
+  }));
+}
+

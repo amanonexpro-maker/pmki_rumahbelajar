@@ -18,3 +18,15 @@ export interface StudentConsentRecordDTO {
   updatedAt: string;
 }
 
+export interface ConsentWorkspaceSummaryDTO {
+  totalCount: number;
+  photoGrantedCount: number;
+  personalDataRevokedCount: number;
+  revokedCount: number;
+}
+
+export interface ConsentWorkspaceListResultDTO {
+  items: StudentConsentRecordDTO[];
+  summary: ConsentWorkspaceSummaryDTO;
+}
+

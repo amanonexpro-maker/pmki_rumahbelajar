@@ -34,6 +34,11 @@ export const SUCCESS_MESSAGES = {
   developmentNoteAdded: "Catatan perkembangan berhasil ditambahkan.",
   consentUpdated: "Persetujuan berhasil diperbarui.",
   publicationPublished: "Publikasi berhasil diterbitkan.",
+  financeTransactionRecorded: "Transaksi keuangan berhasil dicatat.",
+  financeTransactionVerified: "Transaksi keuangan berhasil diverifikasi.",
+  financeTransactionVoided: "Transaksi keuangan berhasil dibatalkan.",
+  financePeriodClosed: "Periode keuangan berhasil ditutup.",
+  financeShareLinkCreated: "Tautan berbagi keuangan berhasil dibuat.",
   changesSaved: "Perubahan berhasil disimpan.",
 } as const;
 
@@ -49,5 +54,7 @@ export const PRIVACY_MESSAGES = {
   auditLogged: "Keputusan akan dicatat dalam jejak audit.",
   sodApprovalRestricted:
     "Persetujuan akhir tidak dapat diberikan oleh penyusun laporan.",
+  sodFinanceVerifyRestricted:
+    "Verifikasi transaksi tidak dapat dilakukan oleh pencatat transaksi yang sama.",
 } as const;
 

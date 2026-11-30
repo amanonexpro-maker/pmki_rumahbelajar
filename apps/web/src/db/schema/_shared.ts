@@ -75,6 +75,7 @@ export const reportTypeEnum = pgEnum("report_type", [
   "ATTENDANCE",
   "STUDENT_DEVELOPMENT",
   "STAKEHOLDER",
+  "FINANCIAL",
 ]);
 
 export const reportStatusEnum = pgEnum("report_status", [
@@ -110,6 +111,28 @@ export const syncOperationStatusEnum = pgEnum("sync_operation_status", [
   "PROCESSED",
   "CONFLICT",
   "REJECTED",
+]);
+
+export const financeAccountTypeEnum = pgEnum("finance_account_type", [
+  "CASH",
+  "BANK",
+  "EWALLET",
+]);
+
+export const financeTransactionTypeEnum = pgEnum("finance_transaction_type", [
+  "INCOME",
+  "EXPENSE",
+  "TRANSFER",
+]);
+
+export const financeTransactionStatusEnum = pgEnum(
+  "finance_transaction_status",
+  ["DRAFT", "RECORDED", "VERIFIED", "VOIDED"]
+);
+
+export const financePeriodStatusEnum = pgEnum("finance_period_status", [
+  "OPEN",
+  "CLOSED",
 ]);
 
 export const auditColumns = {

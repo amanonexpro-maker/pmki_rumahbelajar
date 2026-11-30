@@ -64,6 +64,13 @@
       "when": 1796035438745,
       "tag": "0008_eminent_wendigo",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796055468055,
+      "tag": "0009_perfect_banshee",
+      "breakpoints": true
     }
   ]
 }

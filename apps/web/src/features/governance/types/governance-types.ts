@@ -5,13 +5,15 @@ export type ReportTypeCode =
   | "ACTIVITY"
   | "ATTENDANCE"
   | "STUDENT_DEVELOPMENT"
-  | "STAKEHOLDER";
+  | "STAKEHOLDER"
+  | "FINANCIAL";
 
 export const REPORT_TYPE_LABELS: Record<ReportTypeCode, string> = {
   ACTIVITY: "Kegiatan belajar",
   ATTENDANCE: "Rekap kehadiran",
   STUDENT_DEVELOPMENT: "Perkembangan peserta",
   STAKEHOLDER: "Pemangku kepentingan",
+  FINANCIAL: "Laporan keuangan",
 };
 
 export type ReportSortOption =

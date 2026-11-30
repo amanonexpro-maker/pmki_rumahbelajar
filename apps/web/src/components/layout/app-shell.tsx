@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   TrendingUp,
   Users,
+  Wallet,
 } from "lucide-react";
 import { ConnectivityTopBanner } from "@/hooks/use-connectivity";
 import type { UserPersona } from "@/lib/auth/personas";
@@ -100,6 +101,13 @@ export const DEFAULT_WORKSPACE_NAV: SidebarNavGroup[] = [
         href: "/workspace/reports",
         icon: FileCheck2,
         requiredPermission: "report.read",
+      },
+      {
+        id: "finance",
+        label: "Keuangan",
+        href: "/workspace/finance",
+        icon: Wallet,
+        requiredPermission: "finance.read",
       },
     ],
   },

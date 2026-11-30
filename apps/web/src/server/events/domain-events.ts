@@ -10,7 +10,12 @@ export type DomainEventName =
   | "DevelopmentNoteCreated"
   | "ConsentUpdated"
   | "ReportApproved"
-  | "PublicationPublished";
+  | "PublicationPublished"
+  | "FinanceTransactionRecorded"
+  | "FinanceTransactionVerified"
+  | "FinanceTransactionVoided"
+  | "FinancePeriodClosed"
+  | "FinanceShareLinkCreated";
 
 export interface DomainEventPayload<
   TName extends DomainEventName = DomainEventName,

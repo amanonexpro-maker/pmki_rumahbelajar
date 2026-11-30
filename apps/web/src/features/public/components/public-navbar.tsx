@@ -15,6 +15,7 @@ const DESKTOP_NAV_ITEMS = [
   { label: "Beranda", href: "/" },
   { label: "Program", href: "/program" },
   { label: "Kabar", href: "/kabar" },
+  { label: "Transparansi", href: "/transparansi" },
   { label: "Kontak", href: "/kontak" },
 ] as const;
 

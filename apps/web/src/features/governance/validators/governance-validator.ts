@@ -5,6 +5,7 @@ export const REPORT_TYPE_VALUES = [
   "ATTENDANCE",
   "STUDENT_DEVELOPMENT",
   "STAKEHOLDER",
+  "FINANCIAL",
 ] as const;
 
 export const REPORT_STATUS_VALUES = [

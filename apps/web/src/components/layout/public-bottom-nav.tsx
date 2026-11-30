@@ -9,77 +9,97 @@ import { cn } from "@/lib/cn";
 interface BottomNavItem {
   readonly label: string;
   readonly href: string;
-  readonly iconKey: "beranda" | "program" | "kabar" | "kontak";
+  readonly iconKey: "beranda" | "program" | "kabar" | "tataKelola" | "kontak";
 }
 
 const BOTTOM_NAV_ITEMS: readonly BottomNavItem[] = [
   { label: "Beranda", href: "/", iconKey: "beranda" },
   { label: "Program", href: "/program", iconKey: "program" },
   { label: "Kabar", href: "/kabar", iconKey: "kabar" },
+  { label: "Transparansi", href: "/transparansi", iconKey: "tataKelola" },
   { label: "Kontak", href: "/kontak", iconKey: "kontak" },
 ] as const;
 
 /**
- * Public Bottom Navigation Bar (Clean Native Editorial, UI-UX §30–31, 03 §9).
- * - Docked solid bar di tepi bawah (tanpa floating gimmick), menghormati safe-area.
- * - Active indicator: kapsul lembut `bg-primary-soft` hanya di belakang ikon aktif.
- * - 4 item kanonik setara: [Beranda] [Program] [Kabar] [Kontak].
- * - Touch target >= 44px, menggunakan ICON_MAP (anti-drift).
+ * Public Bottom Navigation Bar — Floating Island + Morphing Label (Opsi 4+5).
+ *
+ * - Floating island: `rounded-2xl bg-surface border border-border shadow-sm`
+ *   terapung di atas konten dengan `px-3 pb-[...]` sebagai ruang udara
+ *   (depth tanpa dekorasi berlebih — shadow-sm satu-satunya, struktural).
+ * - Morphing label: item tidak aktif → ikon saja (w-6 h-6, centered, lapang);
+ *   item aktif → ikon w-5 h-5 dalam kapsul solid `bg-primary text-primary-foreground`
+ *   + label teks muncul di bawah via CSS transition opacity+max-height 120ms
+ *   (--motion-fast compliant, tanpa JS state tambahan).
+ * - Touch target >= 44px terjaga. Safe-area iOS dihormati.
+ * - 5 item kanonik: Beranda · Program · Kabar · Transparansi · Kontak.
  */
 export function PublicBottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav
-      aria-label="Navigasi cepat situs publik"
-      className="fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-border-subtle pb-[max(env(safe-area-inset-bottom,0px),12px)] md:hidden"
-    >
-      <ul className="flex h-16 items-stretch justify-around px-2">
-        {BOTTOM_NAV_ITEMS.map((item) => {
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : item.href === "/kontak"
-                ? pathname.startsWith("/kontak") ||
-                  pathname.startsWith("/pendaftaran") ||
-                  pathname.startsWith("/registration")
-                : pathname.startsWith(item.href);
-          const Icon = ICON_MAP[item.iconKey];
+    <div className="fixed bottom-0 inset-x-0 z-40 md:hidden px-3 pb-[max(env(safe-area-inset-bottom,0px),10px)]">
+      <nav
+        aria-label="Navigasi cepat situs publik"
+        className="rounded-2xl bg-surface border border-border shadow-sm overflow-hidden"
+      >
+        <ul className="flex h-[60px] items-stretch px-1">
+          {BOTTOM_NAV_ITEMS.map((item) => {
+            const isActive =
+              item.href === "/"
+                ? pathname === "/"
+                : item.href === "/kontak"
+                  ? pathname.startsWith("/kontak") ||
+                    pathname.startsWith("/pendaftaran") ||
+                    pathname.startsWith("/registration")
+                  : pathname.startsWith(item.href);
+            const Icon = ICON_MAP[item.iconKey];
 
-          return (
-            <li key={item.label} className="flex-1 min-w-0">
-              <Link
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] transition-colors duration-150 focus-ring rounded-xs",
-                  isActive
-                    ? "font-semibold text-foreground"
-                    : "font-normal text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span
+            return (
+              <li key={item.label} className="flex-1 min-w-0">
+                <Link
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex h-7 w-12 items-center justify-center rounded-pill transition-colors duration-150",
+                    "flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-0.5 py-1 transition-colors duration-[120ms] focus-ring rounded-xl",
                     isActive
-                      ? "bg-primary-soft text-primary"
-                      : "bg-transparent text-muted-foreground"
+                      ? "text-primary"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  <Icon
-                    aria-hidden="true"
-                    className="w-5 h-5 shrink-0"
-                    strokeWidth={isActive ? 2.2 : 1.9}
-                  />
-                </span>
-                <span className="truncate max-w-full px-1 leading-tight">
-                  {item.label}
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+                  {/* Icon — kapsul solid saat aktif, telanjang saat tidak aktif */}
+                  <span
+                    className={cn(
+                      "flex items-center justify-center rounded-xl transition-all duration-[120ms]",
+                      isActive
+                        ? "h-8 w-11 bg-primary text-primary-foreground"
+                        : "h-8 w-8 bg-transparent"
+                    )}
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className={cn(
+                        "shrink-0 transition-all duration-[120ms]",
+                        isActive ? "w-5 h-5" : "w-6 h-6"
+                      )}
+                      strokeWidth={isActive ? 2.2 : 1.9}
+                    />
+                  </span>
+
+                  {/* Label — muncul hanya saat aktif via CSS transition */}
+                  <span
+                    className={cn(
+                      "font-semibold leading-none truncate max-w-full px-0.5 transition-all duration-[120ms] overflow-hidden text-[10px]",
+                      isActive ? "opacity-100 max-h-4" : "opacity-0 max-h-0"
+                    )}
+                  >
+                    {item.label}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
   );
 }

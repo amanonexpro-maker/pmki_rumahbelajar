@@ -122,6 +122,32 @@ export const SYNC_STATUS_META: Record<SyncStatus, StatusMeta> = {
   SYNCED: { label: "Tersinkronisasi", tone: "success" },
 };
 
+export type FinanceTransactionStatus =
+  | "DRAFT"
+  | "RECORDED"
+  | "VERIFIED"
+  | "VOIDED";
+
+export const FINANCE_TRANSACTION_STATUS_META: Record<
+  FinanceTransactionStatus,
+  StatusMeta
+> = {
+  DRAFT: { label: "Draft transaksi", tone: "neutral" },
+  RECORDED: { label: "Menunggu verifikasi", tone: "warning" },
+  VERIFIED: { label: "Terverifikasi", tone: "success" },
+  VOIDED: { label: "Dibatalkan", tone: "danger" },
+};
+
+export type FinancePeriodStatus = "OPEN" | "CLOSED";
+
+export const FINANCE_PERIOD_STATUS_META: Record<
+  FinancePeriodStatus,
+  StatusMeta
+> = {
+  OPEN: { label: "Periode berjalan", tone: "info" },
+  CLOSED: { label: "Tutup buku", tone: "success" },
+};
+
 export function getRoleLabel(role: SystemRole): string {
   return ROLE_LABELS[role];
 }
@@ -138,6 +164,11 @@ export type AuditEntityType =
   | "media_asset"
   | "publication"
   | "report"
+  | "finance_account"
+  | "finance_category"
+  | "finance_transaction"
+  | "finance_period"
+  | "finance_share_link"
   | "user"
   | "role"
   | "user_permission"
@@ -155,6 +186,11 @@ export const AUDIT_ENTITY_META: Record<AuditEntityType, { label: string }> = {
   media_asset: { label: "Dokumentasi" },
   publication: { label: "Publikasi" },
   report: { label: "Laporan pelayanan" },
+  finance_account: { label: "Kas & rekening" },
+  finance_category: { label: "Kategori keuangan" },
+  finance_transaction: { label: "Transaksi keuangan" },
+  finance_period: { label: "Periode keuangan" },
+  finance_share_link: { label: "Tautan berbagi keuangan" },
   user: { label: "Pengguna" },
   role: { label: "Peran" },
   user_permission: { label: "Override hak akses" },
@@ -230,6 +266,13 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "organization.manage": "Kelola organisasi",
   "service-unit.read": "Lihat unit layanan",
   "service-unit.manage": "Kelola unit layanan",
+  "finance.read": "Lihat keuangan",
+  "finance.account.manage": "Kelola kas & rekening",
+  "finance.transaction.create": "Catat transaksi keuangan",
+  "finance.transaction.verify": "Verifikasi transaksi keuangan",
+  "finance.transaction.void": "Batalkan transaksi keuangan",
+  "finance.period.close": "Tutup periode keuangan",
+  "finance.share.manage": "Kelola tautan berbagi keuangan",
 };
 
 export function getPermissionLabel(code: string): string {

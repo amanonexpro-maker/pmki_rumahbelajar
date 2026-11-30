@@ -87,3 +87,4 @@ export {
   KontakActionCenter,
   type KontakTabId,
 } from "./components/kontak-action-center";
+export { PublicTransparencyView } from "./components/public-transparency-view";

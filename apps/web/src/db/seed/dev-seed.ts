@@ -108,6 +108,14 @@ const PERMISSION_REGISTRY: {
   { code: "report.update", name: "Ubah laporan", module: "governance" },
   { code: "report.review", name: "Tinjau laporan", module: "governance" },
   { code: "report.approve", name: "Setujui laporan", module: "governance" },
+  // Finance
+  { code: "finance.read", name: "Lihat keuangan", module: "finance" },
+  { code: "finance.create", name: "Catat transaksi keuangan", module: "finance" },
+  { code: "finance.verify", name: "Verifikasi transaksi keuangan", module: "finance" },
+  { code: "finance.void", name: "Batalkan transaksi keuangan", module: "finance" },
+  { code: "finance.manage_accounts", name: "Kelola kas dan kategori keuangan", module: "finance" },
+  { code: "finance.close_period", name: "Tutup periode keuangan", module: "finance" },
+  { code: "finance.share", name: "Kelola tautan berbagi keuangan", module: "finance" },
   // Publications
   { code: "publication.read", name: "Lihat publikasi", module: "publishing" },
   { code: "publication.create", name: "Buat publikasi", module: "publishing" },
@@ -163,6 +171,8 @@ const DEFAULT_ROLE_MATRIX: Record<string, string[]> = {
     "consent.read", "consent.create", "consent.update", "consent.review",
     "media.read", "media.review",
     "report.read", "report.create", "report.review",
+    "finance.read", "finance.create", "finance.verify", "finance.void",
+    "finance.manage_accounts", "finance.close_period", "finance.share",
     "publication.read", "publication.create", "publication.review",
     "user.read", "service-unit.read",
   ],
@@ -180,9 +190,9 @@ const DEFAULT_ROLE_MATRIX: Record<string, string[]> = {
     "publication.read", "publication.create", "publication.update",
     "media.read", "media.create", "media.update",
   ],
-  REVIEWER: ["report.read", "report.review", "publication.read", "publication.review", "media.read", "media.review", "consent.read", "consent.review"],
-  APPROVER: ["report.read", "report.approve", "publication.read", "publication.publish"],
-  AUDITOR: ["audit.read", "report.read", "publication.read", "consent.read", "student.read"],
+  REVIEWER: ["report.read", "report.review", "finance.read", "finance.verify", "publication.read", "publication.review", "media.read", "media.review", "consent.read", "consent.review"],
+  APPROVER: ["report.read", "report.approve", "finance.read", "publication.read", "publication.publish"],
+  AUDITOR: ["audit.read", "report.read", "finance.read", "publication.read", "consent.read", "student.read"],
   STAKEHOLDER: ["publication.read", "report.read"],
 };
 

@@ -34,6 +34,7 @@ import {
   findFinanceShareLinkByTokenHash,
   findFinanceShareLinksByUnitIds,
   findFinanceTransactionById,
+  findFinanceTransactionSummaryByUnitIds,
   findFinanceTransactionsByUnitIds,
   findFinanceTransactionsInDateRange,
   incrementShareLinkAccess,
@@ -54,6 +55,7 @@ import type {
   FinancePeriodDTO,
   FinanceShareLinkDTO,
   FinanceTransactionDTO,
+  FinanceWorkspaceSummaryDTO,
   PublicTransparencyPeriodDTO,
   SharedFinanceReportDTO,
 } from "../types/finance-types";
@@ -292,7 +294,7 @@ export async function createFinanceAccount(
   });
 
   await recordDomainAuditEvent({
-    name: "FinanceTransactionRecorded",
+    name: "FinanceAccountCreated",
     organizationId: target.organizationId,
     serviceUnitId: target.serviceUnitId,
     actorId: user.id,
@@ -623,6 +625,18 @@ export async function voidFinanceTransaction(
   });
 
   return ok({ id: updated.id, status: "VOIDED" });
+}
+
+export async function getFinanceWorkspaceSummary(
+  user: SessionUser | null | undefined
+): Promise<ActionResult<FinanceWorkspaceSummaryDTO>> {
+  const authz = authorizeReadFinance(user);
+  if (!authz.success) return authz;
+  if (!user) return fail("UNAUTHORIZED", getHumanErrorMessage("UNAUTHORIZED"));
+
+  const unitIds = user.memberships.map((m) => m.serviceUnitId);
+  const summary = await findFinanceTransactionSummaryByUnitIds(unitIds);
+  return ok(summary);
 }
 
 export async function listFinanceTransactionsForWorkspace(

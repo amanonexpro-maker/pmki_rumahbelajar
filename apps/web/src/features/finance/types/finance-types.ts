@@ -123,6 +123,12 @@ export interface FinanceShareLinkDTO {
   createdAt: string;
 }
 
+export interface FinanceWorkspaceSummaryDTO {
+  totalIncome: number;
+  totalExpense: number;
+  pendingVerifyCount: number;
+}
+
 export interface PublicTransparencyPeriodDTO {
   periodId: string;
   code: string;

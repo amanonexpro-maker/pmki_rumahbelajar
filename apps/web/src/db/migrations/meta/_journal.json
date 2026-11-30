@@ -78,6 +78,13 @@
       "when": 1796059344351,
       "tag": "0010_seed_finance_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796059861799,
+      "tag": "0011_fix_finance_permission_codes",
+      "breakpoints": true
     }
   ]
 }

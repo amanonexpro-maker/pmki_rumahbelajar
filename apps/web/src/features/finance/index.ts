@@ -13,6 +13,7 @@ export {
   createFinancePeriod,
   createFinanceShareLink,
   createPublicationDraftFromFinancePeriod,
+  getFinanceWorkspaceSummary,
   hashShareToken,
   listApprovedPublicTransparencyPeriods,
   listFinanceAccountsForWorkspace,
@@ -84,6 +85,7 @@ export {
   type FinanceTransactionDTO,
   type FinanceTransactionStatusCode,
   type FinanceTransactionTypeCode,
+  type FinanceWorkspaceSummaryDTO,
   type PublicTransparencyPeriodDTO,
   type SharedFinanceReportDTO,
 } from "./types/finance-types";

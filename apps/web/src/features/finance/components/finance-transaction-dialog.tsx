@@ -167,7 +167,7 @@ export function FinanceTransactionDialog({
               </label>
               <select
                 id="tx-type"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-ring"
+                className="flex min-h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-foreground focus-ring"
                 {...register("transactionType", {
                   onChange: (e) => {
                     const nextType = e.target.value;
@@ -235,7 +235,7 @@ export function FinanceTransactionDialog({
               </label>
               <select
                 id="tx-account"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-ring"
+                className="flex min-h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-foreground focus-ring"
                 {...register("accountId")}
               >
                 <option value="">Pilih kas atau rekening</option>
@@ -261,7 +261,7 @@ export function FinanceTransactionDialog({
               </label>
               <select
                 id="tx-dest-account"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-ring"
+                className="flex min-h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-foreground focus-ring"
                 {...register("destinationAccountId")}
               >
                 <option value="">Pilih rekening tujuan</option>
@@ -287,7 +287,7 @@ export function FinanceTransactionDialog({
               </label>
               <select
                 id="tx-category"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-ring"
+                className="flex min-h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-foreground focus-ring"
                 {...register("categoryId")}
               >
                 <option value="">Pilih kategori</option>
@@ -329,7 +329,7 @@ export function FinanceTransactionDialog({
               </label>
               <select
                 id="tx-classification"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-ring"
+                className="flex min-h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-foreground focus-ring"
                 {...register("classification")}
               >
                 <option value="INTERNAL">Internal tim</option>
@@ -338,6 +338,15 @@ export function FinanceTransactionDialog({
               </select>
             </div>
           </div>
+
+          <label className="flex min-h-11 items-center gap-2.5 text-xs text-foreground cursor-pointer">
+            <input
+              type="checkbox"
+              className="h-4 w-4 rounded border-border accent-primary focus-ring"
+              {...register("counterpartyAnonymous")}
+            />
+            <span>Samarkan nama pihak terkait pada ringkasan</span>
+          </label>
 
           <div className="space-y-1">
             <label

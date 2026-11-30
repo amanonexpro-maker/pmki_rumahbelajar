@@ -96,6 +96,38 @@ export async function insertFinanceCategory(
   return inserted;
 }
 
+export async function findFinanceTransactionSummaryByUnitIds(
+  unitIds: string[]
+): Promise<{
+  totalIncome: number;
+  totalExpense: number;
+  pendingVerifyCount: number;
+}> {
+  if (unitIds.length === 0) {
+    return { totalIncome: 0, totalExpense: 0, pendingVerifyCount: 0 };
+  }
+
+  const [row] = await db
+    .select({
+      totalIncome: sql<number>`coalesce(sum(case when ${financeTransactions.status} in ('RECORDED', 'VERIFIED') and ${financeTransactions.transactionType} = 'INCOME' then ${financeTransactions.amount} else 0 end), 0)::int`,
+      totalExpense: sql<number>`coalesce(sum(case when ${financeTransactions.status} in ('RECORDED', 'VERIFIED') and ${financeTransactions.transactionType} = 'EXPENSE' then ${financeTransactions.amount} else 0 end), 0)::int`,
+      pendingVerifyCount: sql<number>`coalesce(sum(case when ${financeTransactions.status} = 'RECORDED' then 1 else 0 end), 0)::int`,
+    })
+    .from(financeTransactions)
+    .where(
+      and(
+        inArray(financeTransactions.serviceUnitId, unitIds),
+        isNull(financeTransactions.archivedAt)
+      )
+    );
+
+  return {
+    totalIncome: Number(row?.totalIncome ?? 0),
+    totalExpense: Number(row?.totalExpense ?? 0),
+    pendingVerifyCount: Number(row?.pendingVerifyCount ?? 0),
+  };
+}
+
 export async function findFinanceTransactionsByUnitIds(
   unitIds: string[],
   limit = 100

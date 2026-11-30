@@ -11,6 +11,7 @@ export type DomainEventName =
   | "ConsentUpdated"
   | "ReportApproved"
   | "PublicationPublished"
+  | "FinanceAccountCreated"
   | "FinanceTransactionRecorded"
   | "FinanceTransactionVerified"
   | "FinanceTransactionVoided"

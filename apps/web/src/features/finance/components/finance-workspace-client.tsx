@@ -39,6 +39,7 @@ import {
   type FinancePeriodDTO,
   type FinanceShareLinkDTO,
   type FinanceTransactionDTO,
+  type FinanceWorkspaceSummaryDTO,
 } from "../types/finance-types";
 import {
   FinanceAccountDialog,
@@ -67,6 +68,7 @@ interface FinanceWorkspaceClientProps {
   accounts: FinanceAccountDTO[];
   categories: FinanceCategoryDTO[];
   transactions: FinanceTransactionDTO[];
+  summary: FinanceWorkspaceSummaryDTO;
   periods: FinancePeriodDTO[];
   shareLinks: FinanceShareLinkDTO[];
   permissions: {
@@ -85,6 +87,7 @@ export function FinanceWorkspaceClient({
   accounts,
   categories,
   transactions,
+  summary,
   periods,
   shareLinks,
   permissions,
@@ -128,19 +131,10 @@ export function FinanceWorkspaceClient({
     router.replace(qs ? `${pathname}?${qs}` : pathname);
   }
 
-  const totals = React.useMemo(() => {
-    let income = 0;
-    let expense = 0;
-    let pendingVerify = 0;
-    for (const tx of transactions) {
-      if (tx.status === "RECORDED") pendingVerify += 1;
-      if (tx.status !== "RECORDED" && tx.status !== "VERIFIED") continue;
-      if (tx.transactionType === "INCOME") income += tx.amount;
-      if (tx.transactionType === "EXPENSE") expense += tx.amount;
-    }
-    const totalBalance = accounts.reduce((acc, a) => acc + a.currentBalance, 0);
-    return { income, expense, pendingVerify, totalBalance };
-  }, [accounts, transactions]);
+  const totalBalance = React.useMemo(
+    () => accounts.reduce((acc, a) => acc + a.currentBalance, 0),
+    [accounts]
+  );
 
   const filteredTransactions = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -269,25 +263,28 @@ export function FinanceWorkspaceClient({
           permissions.canCreateTransaction ? (
             <Button
               variant="primary"
+              leftIcon={<Plus className="h-4 w-4" />}
+              className="w-full sm:w-auto"
               onClick={() => setTxDialogOpen(true)}
               disabled={accounts.length === 0}
             >
-              <Plus className="h-4 w-4 mr-1.5" />
               Catat transaksi
             </Button>
           ) : undefined
         }
         secondaryActions={
           permissions.canManageAccount ? (
-            <div className="flex items-center gap-2">
+            <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:w-auto sm:items-center">
               <Button
                 variant="secondary"
+                className="w-full sm:w-auto"
                 onClick={() => setAccountDialogOpen(true)}
               >
                 Tambah kas/rekening
               </Button>
               <Button
                 variant="secondary"
+                className="w-full sm:w-auto"
                 onClick={() => setCategoryDialogOpen(true)}
               >
                 Tambah kategori
@@ -310,27 +307,27 @@ export function FinanceWorkspaceClient({
         items={[
           {
             id: "balance",
-            label: "Total saldo kas & rekening",
-            value: formatIdr(totals.totalBalance),
+            label: "Saldo kas & rekening",
+            value: formatIdr(totalBalance),
             context: `${accounts.length} akun aktif`,
           },
           {
             id: "income",
-            label: "Total pemasukan tercatat",
-            value: formatIdr(totals.income),
-            context: "Tidak termasuk transfer antarkas",
+            label: "Total pemasukan",
+            value: formatIdr(summary.totalIncome),
+            context: "Non-transfer antarkas",
           },
           {
             id: "expense",
-            label: "Total pengeluaran tercatat",
-            value: formatIdr(totals.expense),
-            context: "Tidak termasuk transfer antarkas",
+            label: "Total pengeluaran",
+            value: formatIdr(summary.totalExpense),
+            context: "Non-transfer antarkas",
           },
           {
             id: "pending",
             label: "Menunggu verifikasi",
-            value: `${totals.pendingVerify} transaksi`,
-            context: "Memerlukan verifikasi pihak kedua",
+            value: String(summary.pendingVerifyCount),
+            context: "Perlu pihak kedua",
           },
         ]}
       />
@@ -338,60 +335,34 @@ export function FinanceWorkspaceClient({
       <div
         role="tablist"
         aria-label="Bagian workspace Keuangan"
-        className="flex items-center gap-1 border-b border-border"
+        className="grid grid-cols-2 gap-1.5 rounded-control border border-border-subtle bg-surface-subtle p-1.5 sm:flex sm:items-center sm:gap-1 sm:rounded-none sm:border-0 sm:border-b sm:border-border sm:bg-transparent sm:p-0"
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "transactions"}
-          onClick={() => updateQueryParam("tab", "transactions")}
-          className={`px-3.5 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
-            activeTab === "transactions"
-              ? "border-primary text-primary font-semibold"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Transaksi
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "accounts"}
-          onClick={() => updateQueryParam("tab", "accounts")}
-          className={`px-3.5 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
-            activeTab === "accounts"
-              ? "border-primary text-primary font-semibold"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Kas &amp; Rekening ({accounts.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "periods"}
-          onClick={() => updateQueryParam("tab", "periods")}
-          className={`px-3.5 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
-            activeTab === "periods"
-              ? "border-primary text-primary font-semibold"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Periode &amp; Laporan ({periods.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "share"}
-          onClick={() => updateQueryParam("tab", "share")}
-          className={`px-3.5 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
-            activeTab === "share"
-              ? "border-primary text-primary font-semibold"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          Tautan Berbagi ({shareLinks.length})
-        </button>
+        {(
+          [
+            { id: "transactions", label: "Transaksi" },
+            { id: "accounts", label: `Kas & rekening (${accounts.length})` },
+            { id: "periods", label: `Periode & laporan (${periods.length})` },
+            { id: "share", label: `Tautan berbagi (${shareLinks.length})` },
+          ] as const
+        ).map((tab) => {
+          const isSelected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => updateQueryParam("tab", tab.id)}
+              className={`min-h-11 rounded-control px-2.5 py-2 text-xs font-medium text-center truncate transition-colors cursor-pointer sm:min-h-0 sm:rounded-none sm:border-0 sm:border-b-2 sm:-mb-px sm:px-3.5 sm:py-2.5 sm:text-sm sm:bg-transparent ${
+                isSelected
+                  ? "bg-surface text-primary font-semibold border border-border sm:border-primary sm:text-primary"
+                  : "text-muted-foreground hover:text-foreground border border-transparent sm:border-transparent"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {activeTab === "transactions" ? (
@@ -440,7 +411,7 @@ export function FinanceWorkspaceClient({
                   aria-label="Filter jenis transaksi"
                   value={typeFilter}
                   onChange={(e) => updateQueryParam("type", e.target.value)}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-ring"
+                  className="min-h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-foreground focus-ring"
                 >
                   <option value="ALL">Semua jenis</option>
                   <option value="INCOME">Pemasukan</option>
@@ -451,7 +422,7 @@ export function FinanceWorkspaceClient({
                   aria-label="Filter status transaksi"
                   value={statusFilter}
                   onChange={(e) => updateQueryParam("status", e.target.value)}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-ring"
+                  className="min-h-11 w-full rounded-control border border-border bg-surface px-3 text-sm text-foreground focus-ring"
                 >
                   <option value="ALL">Semua status</option>
                   <option value="RECORDED">Menunggu verifikasi</option>
@@ -484,6 +455,12 @@ export function FinanceWorkspaceClient({
                 FINANCE_TRANSACTION_STATUS_META[
                   row.status as FinanceTransactionStatus
                 ];
+              const canVerify =
+                permissions.canVerifyTransaction &&
+                row.status === "RECORDED" &&
+                row.createdBy !== currentUserId;
+              const canVoid =
+                permissions.canVoidTransaction && row.status !== "VOIDED";
               return (
                 <MobileCardList
                   title={row.description}
@@ -491,16 +468,29 @@ export function FinanceWorkspaceClient({
                   primaryMeta={`${row.transactionDate} · ${formatIdr(row.amount)}`}
                   secondaryMeta={`${FINANCE_TRANSACTION_TYPE_LABELS[row.transactionType]} · ${row.accountName}`}
                   action={
-                    permissions.canVerifyTransaction &&
-                    row.status === "RECORDED" &&
-                    row.createdBy !== currentUserId ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => handleVerify(row.id)}
-                      >
-                        Verifikasi
-                      </Button>
+                    canVerify || canVoid ? (
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {canVerify && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handleVerify(row.id)}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
+                            Verifikasi
+                          </Button>
+                        )}
+                        {canVoid && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setVoidTarget(row)}
+                          >
+                            <XCircle className="h-3.5 w-3.5 mr-1" />
+                            Batalkan
+                          </Button>
+                        )}
+                      </div>
                     ) : undefined
                   }
                 />
@@ -509,48 +499,102 @@ export function FinanceWorkspaceClient({
           />
         </div>
       ) : activeTab === "accounts" ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {accounts.length === 0 ? (
-            <div className="col-span-full rounded-lg border border-border bg-surface p-8 text-center space-y-2">
-              <Wallet className="h-6 w-6 mx-auto text-muted-foreground" />
-              <p className="text-sm font-medium text-foreground">
-                Belum ada kas atau rekening yang terdaftar.
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Tambahkan kas tunai atau rekening bank yayasan agar transaksi
-                keuangan dapat dicatat secara terstruktur.
-              </p>
-            </div>
-          ) : (
-            accounts.map((acc) => (
-              <div
-                key={acc.id}
-                className="rounded-lg border border-border bg-surface p-4 space-y-2"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-xs text-muted-foreground">
-                      {acc.code} · {FINANCE_ACCOUNT_TYPE_LABELS[acc.accountType]}
-                    </p>
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {acc.name}
-                    </h3>
-                  </div>
-                  <Badge variant={acc.active ? "success" : "neutral"}>
-                    {acc.active ? "Aktif" : "Nonaktif"}
-                  </Badge>
-                </div>
-                <div className="pt-2 border-t border-border flex items-baseline justify-between">
-                  <span className="text-xs text-muted-foreground">
-                    Saldo saat ini
-                  </span>
-                  <span className="text-base font-semibold tabular-nums text-foreground">
-                    {formatIdr(acc.currentBalance)}
-                  </span>
-                </div>
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {accounts.length === 0 ? (
+              <div className="col-span-full rounded-lg border border-border bg-surface p-8 text-center space-y-2">
+                <Wallet className="h-6 w-6 mx-auto text-muted-foreground" />
+                <p className="text-sm font-medium text-foreground">
+                  Belum ada kas atau rekening yang terdaftar.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Tambahkan kas tunai atau rekening bank yayasan agar transaksi
+                  keuangan dapat dicatat secara terstruktur.
+                </p>
               </div>
-            ))
-          )}
+            ) : (
+              accounts.map((acc) => (
+                <div
+                  key={acc.id}
+                  className="rounded-lg border border-border bg-surface p-4 space-y-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs text-muted-foreground">
+                        {acc.code} · {FINANCE_ACCOUNT_TYPE_LABELS[acc.accountType]}
+                      </p>
+                      <h3 className="text-sm font-semibold text-foreground">
+                        {acc.name}
+                      </h3>
+                    </div>
+                    <Badge variant={acc.active ? "success" : "neutral"}>
+                      {acc.active ? "Aktif" : "Nonaktif"}
+                    </Badge>
+                  </div>
+                  <div className="pt-2 border-t border-border flex items-baseline justify-between">
+                    <span className="text-xs text-muted-foreground">
+                      Saldo saat ini
+                    </span>
+                    <span className="text-base font-semibold tabular-nums text-foreground">
+                      {formatIdr(acc.currentBalance)}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <section aria-labelledby="finance-categories-heading" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                id="finance-categories-heading"
+                className="text-sm font-semibold text-foreground"
+              >
+                Kategori keuangan ({categories.length})
+              </h2>
+            </div>
+            {categories.length === 0 ? (
+              <div className="rounded-lg border border-border bg-surface p-6 text-center space-y-1">
+                <p className="text-sm font-medium text-foreground">
+                  Belum ada kategori keuangan yang terdaftar.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Tambahkan kategori pemasukan dan pengeluaran agar pengelompokan
+                  laporan transparansi lebih rapi.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {categories.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="rounded-lg border border-border bg-surface p-3.5 space-y-1.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs text-muted-foreground">{cat.code}</p>
+                        <p className="text-sm font-semibold text-foreground truncate">
+                          {cat.name}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={
+                          cat.transactionType === "INCOME" ? "success" : "warning"
+                        }
+                      >
+                        {FINANCE_TRANSACTION_TYPE_LABELS[cat.transactionType]}
+                      </Badge>
+                    </div>
+                    {cat.publicLabel && (
+                      <p className="text-xs text-muted-foreground">
+                        Label publik: {cat.publicLabel}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       ) : activeTab === "periods" ? (
         <FinancePeriodsTab

@@ -44,6 +44,12 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   PermissionOverrideRevoked: "Hak akses khusus dicabut",
   PermissionOverrideRemoved: "Izin khusus dihapus",
   UserScopeUpdated: "Lingkup penugasan diperbarui",
+  FinanceAccountCreated: "Kas/rekening baru ditambahkan",
+  FinanceTransactionRecorded: "Transaksi keuangan dicatat",
+  FinanceTransactionVerified: "Transaksi keuangan diverifikasi",
+  FinanceTransactionVoided: "Transaksi keuangan dibatalkan",
+  FinancePeriodClosed: "Periode keuangan ditutup",
+  FinanceShareLinkCreated: "Tautan berbagi keuangan dibuat",
 };
 
 export type AuditSortBy = "createdAt" | "action" | "entityType" | "actor";

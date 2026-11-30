@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import {
   FinanceWorkspaceClient,
+  getFinanceWorkspaceSummary,
   listFinanceAccountsForWorkspace,
   listFinanceCategoriesForWorkspace,
   listFinancePeriodsForWorkspace,
@@ -9,6 +10,8 @@ import {
 } from "@/features/finance";
 import { requireSession } from "@/server/auth/session";
 import { can } from "@/server/permissions";
+
+export const instant = false;
 
 export const metadata: Metadata = {
   title: "Keuangan | PMKI",
@@ -28,14 +31,21 @@ export default async function FinanceWorkspacePage({
   const session = await requireSession();
   const params = await searchParams;
 
-  const [accountsRes, categoriesRes, transactionsRes, periodsRes, shareLinksRes] =
-    await Promise.all([
-      listFinanceAccountsForWorkspace(session),
-      listFinanceCategoriesForWorkspace(session),
-      listFinanceTransactionsForWorkspace(session),
-      listFinancePeriodsForWorkspace(session),
-      listFinanceShareLinksForWorkspace(session),
-    ]);
+  const [
+    accountsRes,
+    categoriesRes,
+    transactionsRes,
+    summaryRes,
+    periodsRes,
+    shareLinksRes,
+  ] = await Promise.all([
+    listFinanceAccountsForWorkspace(session),
+    listFinanceCategoriesForWorkspace(session),
+    listFinanceTransactionsForWorkspace(session),
+    getFinanceWorkspaceSummary(session),
+    listFinancePeriodsForWorkspace(session),
+    listFinanceShareLinksForWorkspace(session),
+  ]);
 
   const initialTab =
     params.tab === "accounts"
@@ -53,6 +63,11 @@ export default async function FinanceWorkspacePage({
       accounts={accountsRes.success ? accountsRes.data : []}
       categories={categoriesRes.success ? categoriesRes.data : []}
       transactions={transactionsRes.success ? transactionsRes.data : []}
+      summary={
+        summaryRes.success
+          ? summaryRes.data
+          : { totalIncome: 0, totalExpense: 0, pendingVerifyCount: 0 }
+      }
       periods={periodsRes.success ? periodsRes.data : []}
       shareLinks={shareLinksRes.success ? shareLinksRes.data : []}
       permissions={{

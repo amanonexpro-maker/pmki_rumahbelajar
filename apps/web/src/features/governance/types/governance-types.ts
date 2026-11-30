@@ -14,6 +14,21 @@ export const REPORT_TYPE_LABELS: Record<ReportTypeCode, string> = {
   STAKEHOLDER: "Pemangku kepentingan",
 };
 
+export type ReportSortOption =
+  | "PRIORITY"
+  | "UPDATED_DESC"
+  | "PERIOD_DESC"
+  | "PERIOD_ASC"
+  | "TITLE_ASC";
+
+export const REPORT_SORT_LABELS: Record<ReportSortOption, string> = {
+  PRIORITY: "Urutkan: Prioritas tindakan",
+  UPDATED_DESC: "Urutkan: Terbaru diperbarui",
+  PERIOD_DESC: "Urutkan: Periode terbaru",
+  PERIOD_ASC: "Urutkan: Periode terlama",
+  TITLE_ASC: "Urutkan: Judul (A–Z)",
+};
+
 export interface ReportWorkflowLogDTO {
   id: string;
   reportId: string;
@@ -32,6 +47,12 @@ export interface ReportAggregateMetricsDTO {
   developmentNotesCount: number;
 }
 
+export interface GovernanceWorkspaceSummaryDTO {
+  totalCount: number;
+  inProgressCount: number;
+  approvedCount: number;
+}
+
 export interface ReportDTO {
   id: string;
   organizationId: string;
@@ -40,6 +61,8 @@ export interface ReportDTO {
   reportType: ReportTypeCode;
   reportTypeLabel: string;
   period: string;
+  periodStart: string | null;
+  periodEnd: string | null;
   summary: string;
   status: ReportStatus;
   classification: DataClassification;

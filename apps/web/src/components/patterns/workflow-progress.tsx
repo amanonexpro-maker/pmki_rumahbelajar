@@ -115,7 +115,7 @@ export function WorkflowProgress({
           <li
             key={stage.id}
             className={cn(
-              "flex items-start gap-2.5 rounded-control border p-3 transition-colors",
+              "flex items-start gap-2.5 overflow-hidden rounded-control border p-3 transition-colors",
               isCompleted &&
                 "border-success/30 bg-success-soft/40 text-foreground",
               isCurrent &&
@@ -152,10 +152,10 @@ export function WorkflowProgress({
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-1.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                 <span
                   className={cn(
-                    "text-xs font-semibold leading-snug",
+                    "text-xs font-semibold leading-snug break-words",
                     stage.state === "upcoming"
                       ? "text-secondary-foreground"
                       : "text-foreground"

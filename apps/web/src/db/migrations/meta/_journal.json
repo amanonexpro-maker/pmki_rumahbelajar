@@ -43,6 +43,13 @@
       "when": 1795887585963,
       "tag": "0005_icy_mockingbird",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796019619881,
+      "tag": "0006_ambiguous_joseph",
+      "breakpoints": true
     }
   ]
 }

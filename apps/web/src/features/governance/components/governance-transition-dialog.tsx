@@ -3,17 +3,8 @@
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import {
-  Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Textarea,
-} from "@/components/ui";
+import { FormBottomSheet } from "@/components/patterns";
+import { Button, Textarea } from "@/components/ui";
 import { PRIVACY_MESSAGES } from "@/lib/messages";
 import type { ReportStatus } from "@/lib/status";
 import {
@@ -72,60 +63,77 @@ export function GovernanceTransitionDialog({
   const isReject = targetStatus === "REJECTED";
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{actionTitle}</DialogTitle>
-          <DialogDescription>
-            Dokumen: <strong className="text-foreground">{reportTitle}</strong>{" "}
-            ({reportPeriod}). {PRIVACY_MESSAGES.auditLogged}{" "}
-            {PRIVACY_MESSAGES.sodApprovalRestricted}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit(handleFormSubmit)} noValidate>
-          <DialogBody className="space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="decision-comment"
-                className="block text-sm font-medium text-foreground"
-              >
-                Catatan atau alasan keputusan {isReject && "*"}
-              </label>
-              <Textarea
-                id="decision-comment"
-                rows={3}
-                placeholder={
-                  isReject
-                    ? "Tuliskan alasan penolakan atau bagian yang perlu diperbaiki (minimal 5 karakter)..."
-                    : "Tambahkan catatan validasi atau pengesahan (opsional)..."
-                }
-                {...register("comment")}
-              />
-              {errors.comment && (
-                <p className="text-xs text-danger">{errors.comment.message}</p>
-              )}
-            </div>
-          </DialogBody>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => onOpenChange(false)}
-              disabled={pending}
+    <FormBottomSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={actionTitle ?? "Konfirmasi keputusan laporan"}
+      description={
+        <>
+          Dokumen: <strong className="text-foreground">{reportTitle}</strong>{" "}
+          ({reportPeriod}). {PRIVACY_MESSAGES.auditLogged}{" "}
+          {PRIVACY_MESSAGES.sodApprovalRestricted}
+        </>
+      }
+      dialogClassName="max-w-lg"
+      footer={(formId, isMobile) => (
+        <div
+          className={
+            isMobile
+              ? "flex flex-col-reverse gap-2 w-full"
+              : "flex items-center justify-end gap-2 w-full"
+          }
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            fullWidth={isMobile}
+            onClick={() => onOpenChange(false)}
+            disabled={pending}
+          >
+            Batal
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant={isReject ? "destructive" : "primary"}
+            fullWidth={isMobile}
+            disabled={pending}
+          >
+            {pending ? "Menyimpan..." : "Simpan keputusan"}
+          </Button>
+        </div>
+      )}
+    >
+      {(formId) => (
+        <form
+          id={formId}
+          onSubmit={handleSubmit(handleFormSubmit)}
+          noValidate
+          className="space-y-4"
+        >
+          <div className="space-y-1.5">
+            <label
+              htmlFor={`${formId}-comment`}
+              className="block text-sm font-medium text-foreground"
             >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              variant={isReject ? "destructive" : "primary"}
-              disabled={pending}
-            >
-              {pending ? "Menyimpan..." : "Simpan keputusan"}
-            </Button>
-          </DialogFooter>
+              Catatan atau alasan keputusan {isReject && "*"}
+            </label>
+            <Textarea
+              id={`${formId}-comment`}
+              rows={3}
+              placeholder={
+                isReject
+                  ? "Tuliskan alasan penolakan atau bagian yang perlu diperbaiki (minimal 5 karakter)..."
+                  : "Tambahkan catatan validasi atau pengesahan (opsional)..."
+              }
+              {...register("comment")}
+            />
+            {errors.comment && (
+              <p className="text-xs text-danger">{errors.comment.message}</p>
+            )}
+          </div>
         </form>
-      </DialogContent>
-    </Dialog>
+      )}
+    </FormBottomSheet>
   );
 }
-

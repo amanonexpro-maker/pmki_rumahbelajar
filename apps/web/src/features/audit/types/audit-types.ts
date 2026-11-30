@@ -17,6 +17,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   PublicationStatusChanged: "Status konten publikasi diperbarui",
   PublicationPublished: "Publikasi ditayangkan",
   ReportDraftCreated: "Draft laporan pelayanan disusun",
+  ReportDraftUpdated: "Draft laporan pelayanan diperbarui",
+  ReportDraftArchived: "Draft laporan pelayanan diarsipkan",
   ReportWorkflowTransitioned: "Tahap laporan pelayanan diperbarui",
   ReportApproved: "Laporan pelayanan disetujui resmi",
   UserProvisioned: "Pengguna baru dibuat",

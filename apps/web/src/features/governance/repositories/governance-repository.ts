@@ -31,7 +31,19 @@ export async function findReportsByUnitIds(params: {
   ];
 
   if (params.status && params.status !== "ALL") {
-    conditions.push(eq(reports.status, params.status as ReportStatus));
+    if (params.status === "IN_PROGRESS") {
+      conditions.push(
+        inArray(reports.status, [
+          "DRAFT",
+          "PROGRAM_REVIEW",
+          "UNIT_VALIDATION",
+          "ORGANIZATION_APPROVAL",
+          "REJECTED",
+        ])
+      );
+    } else {
+      conditions.push(eq(reports.status, params.status as ReportStatus));
+    }
   }
   if (params.reportType && params.reportType !== "ALL") {
     conditions.push(
@@ -61,6 +73,8 @@ export async function insertReportWithInitialLog(params: {
   title: string;
   reportType: ReportTypeCode;
   period: string;
+  periodStart?: string | null;
+  periodEnd?: string | null;
   summary: string;
   classification: DataClassification;
   actorId: string;
@@ -74,6 +88,8 @@ export async function insertReportWithInitialLog(params: {
         title: params.title,
         reportType: params.reportType,
         period: params.period,
+        periodStart: params.periodStart ?? null,
+        periodEnd: params.periodEnd ?? null,
         summary: params.summary,
         status: "DRAFT",
         classification: params.classification,
@@ -96,6 +112,79 @@ export async function insertReportWithInitialLog(params: {
 
     return { report: created, log: initialLog };
   });
+}
+
+export async function updateReportDraftById(params: {
+  reportId: string;
+  title: string;
+  reportType: ReportTypeCode;
+  period: string;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  summary: string;
+  classification: DataClassification;
+  actorId: string;
+}) {
+  return db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(reports)
+      .set({
+        title: params.title,
+        reportType: params.reportType,
+        period: params.period,
+        periodStart: params.periodStart ?? null,
+        periodEnd: params.periodEnd ?? null,
+        summary: params.summary,
+        classification: params.classification,
+        updatedAt: new Date(),
+        updatedBy: params.actorId,
+      })
+      .where(
+        and(
+          eq(reports.id, params.reportId),
+          eq(reports.status, "DRAFT"),
+          isNull(reports.archivedAt)
+        )
+      )
+      .returning();
+
+    if (!updated) return null;
+
+    await tx.insert(reportWorkflowLogs).values({
+      reportId: updated.id,
+      action: "REPORT_DRAFT_UPDATED",
+      fromStatus: "DRAFT",
+      toStatus: "DRAFT",
+      comment: "Draft laporan pelayanan diperbarui.",
+      actorId: params.actorId,
+    });
+
+    return updated;
+  });
+}
+
+export async function softArchiveReportDraftById(params: {
+  reportId: string;
+  actorId: string;
+}) {
+  const now = new Date();
+  const [archived] = await db
+    .update(reports)
+    .set({
+      archivedAt: now,
+      archivedBy: params.actorId,
+      updatedAt: now,
+      updatedBy: params.actorId,
+    })
+    .where(
+      and(
+        eq(reports.id, params.reportId),
+        inArray(reports.status, ["DRAFT", "REJECTED"]),
+        isNull(reports.archivedAt)
+      )
+    )
+    .returning();
+  return archived ?? null;
 }
 
 export async function updateReportStatusAndAppendWorkflowLog(params: {
@@ -131,5 +220,54 @@ export async function updateReportStatusAndAppendWorkflowLog(params: {
 
     return { report: updated, log: workflowLog };
   });
+}
+
+export async function summarizeReportsByUnitIds(
+  serviceUnitIds: string[],
+  options?: { stakeholderOnly?: boolean }
+): Promise<{
+  totalCount: number;
+  inProgressCount: number;
+  approvedCount: number;
+}> {
+  if (serviceUnitIds.length === 0) {
+    return { totalCount: 0, inProgressCount: 0, approvedCount: 0 };
+  }
+  const rows = await db
+    .select({
+      status: reports.status,
+      classification: reports.classification,
+    })
+    .from(reports)
+    .where(
+      and(
+        inArray(reports.serviceUnitId, serviceUnitIds),
+        isNull(reports.archivedAt)
+      )
+    );
+
+  const visibleRows = options?.stakeholderOnly
+    ? rows.filter(
+        (r) =>
+          r.status === "APPROVED" &&
+          (r.classification === "STAKEHOLDER" || r.classification === "PUBLIC")
+      )
+    : rows;
+
+  let inProgressCount = 0;
+  let approvedCount = 0;
+  for (const row of visibleRows) {
+    if (row.status === "APPROVED") {
+      approvedCount += 1;
+    } else {
+      inProgressCount += 1;
+    }
+  }
+
+  return {
+    totalCount: visibleRows.length,
+    inProgressCount,
+    approvedCount,
+  };
 }
 

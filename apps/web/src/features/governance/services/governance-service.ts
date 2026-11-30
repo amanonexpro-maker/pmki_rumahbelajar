@@ -8,6 +8,7 @@ import { getHumanErrorMessage } from "@/lib/messages";
 import { REPORT_STATUS_META, type ReportStatus } from "@/lib/status";
 import type { SessionUser } from "@/server/auth/session";
 import { fail, ok, type ActionResult } from "@/server/contracts/result";
+import { can } from "@/server/permissions";
 import {
   authorizeApproveReportWithSoD,
   authorizeCreateReport,
@@ -19,18 +20,24 @@ import {
   findReportsByUnitIds,
   findWorkflowLogsByReportIds,
   insertReportWithInitialLog,
+  softArchiveReportDraftById,
+  summarizeReportsByUnitIds,
+  updateReportDraftById,
   updateReportStatusAndAppendWorkflowLog,
 } from "../repositories/governance-repository";
 import {
   REPORT_TYPE_LABELS,
+  type GovernanceWorkspaceSummaryDTO,
   type ReportAggregateMetricsDTO,
   type ReportDTO,
   type ReportTypeCode,
   type ReportWorkflowLogDTO,
 } from "../types/governance-types";
 import {
+  archiveReportDraftSchema,
   createReportSchema,
   transitionReportStatusSchema,
+  updateReportDraftSchema,
 } from "../validators/governance-validator";
 
 /**
@@ -56,12 +63,23 @@ export function isValidReportWorkflowTransition(
   return ALLOWED_REPORT_TRANSITIONS[from].includes(to);
 }
 
+function isDateInPeriodRange(
+  dateStr: string,
+  range?: { startDate?: string | null; endDate?: string | null }
+): boolean {
+  if (!range?.startDate && !range?.endDate) return true;
+  if (range.startDate && dateStr < range.startDate) return false;
+  if (range.endDate && dateStr > range.endDate) return false;
+  return true;
+}
+
 /**
  * Cross-Domain Aggregate Summary via Services ONLY (`11 §20–21`, Product Owner Rule #4).
  * Never queries `students`, `attendance_sessions`, or `development_notes` directly.
  */
 export async function getGovernanceOperationalMetrics(
-  user: SessionUser | null | undefined
+  user: SessionUser | null | undefined,
+  range?: { startDate?: string | null; endDate?: string | null }
 ): Promise<ReportAggregateMetricsDTO> {
   const [studentsRes, attendanceRes, devRes] = await Promise.all([
     listStudentsForWorkspace(user, { status: "ACTIVE", pageSize: 50 }),
@@ -69,12 +87,22 @@ export async function getGovernanceOperationalMetrics(
     listDevelopmentNotesForWorkspace(user),
   ]);
 
+  const recordedAttendanceSessionsCount = attendanceRes.success
+    ? attendanceRes.data.filter((s) =>
+        isDateInPeriodRange(s.sessionDate, range)
+      ).length
+    : 0;
+
+  const developmentNotesCount = devRes.success
+    ? devRes.data.filter((n) =>
+        isDateInPeriodRange(n.createdAt.slice(0, 10), range)
+      ).length
+    : 0;
+
   return {
     activeStudentsCount: studentsRes.success ? studentsRes.data.totalCount : 0,
-    recordedAttendanceSessionsCount: attendanceRes.success
-      ? attendanceRes.data.length
-      : 0,
-    developmentNotesCount: devRes.success ? devRes.data.length : 0,
+    recordedAttendanceSessionsCount,
+    developmentNotesCount,
   };
 }
 
@@ -111,6 +139,8 @@ export async function createGovernanceReport(
     title: parsed.data.title,
     reportType: parsed.data.reportType,
     period: parsed.data.period,
+    periodStart: parsed.data.periodStart ?? null,
+    periodEnd: parsed.data.periodEnd ?? null,
     summary: parsed.data.summary,
     classification: parsed.data.classification,
     actorId: user.id,
@@ -127,6 +157,8 @@ export async function createGovernanceReport(
     metadata: {
       reportType: report.reportType,
       period: report.period,
+      periodStart: report.periodStart ?? null,
+      periodEnd: report.periodEnd ?? null,
       classification: report.classification,
     },
   });
@@ -140,6 +172,8 @@ export async function createGovernanceReport(
     reportType: typeCode,
     reportTypeLabel: REPORT_TYPE_LABELS[typeCode] ?? typeCode,
     period: report.period,
+    periodStart: report.periodStart ?? null,
+    periodEnd: report.periodEnd ?? null,
     summary: report.summary,
     status: report.status as ReportStatus,
     classification: report.classification,
@@ -161,6 +195,154 @@ export async function createGovernanceReport(
       },
     ],
   });
+}
+
+export async function updateGovernanceReportDraft(
+  user: SessionUser | null | undefined,
+  rawInput: unknown
+): Promise<ActionResult<ReportDTO>> {
+  const parsed = updateReportDraftSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_FAILED",
+      parsed.error.issues[0]?.message ??
+        getHumanErrorMessage("VALIDATION_FAILED"),
+      parsed.error.flatten().fieldErrors
+    );
+  }
+
+  const report = await findReportById(parsed.data.reportId);
+  if (!report) {
+    return fail("RESOURCE_NOT_FOUND", "Dokumen laporan tidak ditemukan.");
+  }
+
+  const authz = authorizeCreateReport(user, report.serviceUnitId);
+  if (!authz.success) return authz;
+
+  if (report.status !== "DRAFT") {
+    return fail(
+      "RESOURCE_CONFLICT",
+      "Hanya laporan berstatus Draft laporan yang dapat diubah. Kembalikan ke draft revisi terlebih dahulu bila laporan ditolak."
+    );
+  }
+
+  if (!user?.id) {
+    return fail("UNAUTHORIZED", getHumanErrorMessage("UNAUTHORIZED"));
+  }
+
+  const updated = await updateReportDraftById({
+    reportId: report.id,
+    title: parsed.data.title,
+    reportType: parsed.data.reportType,
+    period: parsed.data.period,
+    periodStart: parsed.data.periodStart ?? null,
+    periodEnd: parsed.data.periodEnd ?? null,
+    summary: parsed.data.summary,
+    classification: parsed.data.classification,
+    actorId: user.id,
+  });
+
+  if (!updated) {
+    return fail(
+      "RESOURCE_CONFLICT",
+      "Draft laporan tidak dapat diperbarui karena statusnya telah berubah."
+    );
+  }
+
+  await recordAuditLog({
+    organizationId: updated.organizationId,
+    serviceUnitId: updated.serviceUnitId,
+    actorId: user.id,
+    action: "ReportDraftUpdated",
+    entityType: "report",
+    entityId: updated.id,
+    description: `Memperbarui draft laporan "${updated.title}" (${updated.period}).`,
+    metadata: {
+      reportType: updated.reportType,
+      period: updated.period,
+      periodStart: updated.periodStart ?? null,
+      periodEnd: updated.periodEnd ?? null,
+      classification: updated.classification,
+    },
+  });
+
+  const typeCode = updated.reportType as ReportTypeCode;
+  return ok({
+    id: updated.id,
+    organizationId: updated.organizationId,
+    serviceUnitId: updated.serviceUnitId,
+    title: updated.title,
+    reportType: typeCode,
+    reportTypeLabel: REPORT_TYPE_LABELS[typeCode] ?? typeCode,
+    period: updated.period,
+    periodStart: updated.periodStart ?? null,
+    periodEnd: updated.periodEnd ?? null,
+    summary: updated.summary,
+    status: updated.status as ReportStatus,
+    classification: updated.classification,
+    createdBy: updated.createdBy,
+    creatorName: user.name,
+    createdAt: updated.createdAt.toISOString(),
+    updatedAt: updated.updatedAt.toISOString(),
+    workflowLogs: [],
+  });
+}
+
+export async function archiveGovernanceReportDraft(
+  user: SessionUser | null | undefined,
+  rawInput: unknown
+): Promise<ActionResult<{ reportId: string }>> {
+  const parsed = archiveReportDraftSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return fail(
+      "VALIDATION_FAILED",
+      parsed.error.issues[0]?.message ??
+        getHumanErrorMessage("VALIDATION_FAILED")
+    );
+  }
+
+  const report = await findReportById(parsed.data.reportId);
+  if (!report) {
+    return fail("RESOURCE_NOT_FOUND", "Dokumen laporan tidak ditemukan.");
+  }
+
+  const authz = authorizeCreateReport(user, report.serviceUnitId);
+  if (!authz.success) return authz;
+
+  if (report.status !== "DRAFT" && report.status !== "REJECTED") {
+    return fail(
+      "RESOURCE_CONFLICT",
+      "Hanya laporan berstatus Draft laporan atau Ditolak yang dapat diarsipkan."
+    );
+  }
+
+  if (!user?.id) {
+    return fail("UNAUTHORIZED", getHumanErrorMessage("UNAUTHORIZED"));
+  }
+
+  const archived = await softArchiveReportDraftById({
+    reportId: report.id,
+    actorId: user.id,
+  });
+  if (!archived) {
+    return fail("RESOURCE_NOT_FOUND", "Dokumen laporan sudah diarsipkan.");
+  }
+
+  await recordAuditLog({
+    organizationId: report.organizationId,
+    serviceUnitId: report.serviceUnitId,
+    actorId: user.id,
+    action: "ReportDraftArchived",
+    entityType: "report",
+    entityId: report.id,
+    description: `Mengarsipkan draft laporan "${report.title}" (${report.period}).`,
+    metadata: {
+      previousStatus: report.status,
+      period: report.period,
+    },
+  });
+
+  return ok({ reportId: archived.id });
 }
 
 /**
@@ -340,7 +522,12 @@ export async function generateStakeholderPublicationDraftFromReport(
 
 export async function listGovernanceReportsForWorkspace(
   user: SessionUser | null | undefined,
-  filters: { search?: string; status?: string; reportType?: string } = {}
+  filters: {
+    search?: string;
+    status?: string;
+    reportType?: string;
+    sort?: string;
+  } = {}
 ): Promise<ActionResult<ReportDTO[]>> {
   const authz = authorizeReadReports(user);
   if (!authz.success) return authz;
@@ -358,15 +545,65 @@ export async function listGovernanceReportsForWorkspace(
     reportType: filters.reportType,
   });
 
+  const hasInternalGovernanceAccess =
+    can(user, "report.create") ||
+    can(user, "report.review") ||
+    can(user, "report.approve") ||
+    can(user, "audit.read");
+
+  const REPORT_SORT_PRIORITY: Record<ReportStatus, number> = {
+    ORGANIZATION_APPROVAL: 0,
+    UNIT_VALIDATION: 1,
+    PROGRAM_REVIEW: 2,
+    REJECTED: 3,
+    DRAFT: 4,
+    APPROVED: 5,
+  };
+
+  const sortOption = filters.sort ?? "UPDATED_DESC";
+  const getPeriodSortKey = (r: {
+    periodStart?: string | null;
+    createdAt: Date;
+  }) => r.periodStart ?? r.createdAt.toISOString().slice(0, 10);
+
   const searchLower = filters.search?.trim().toLowerCase() ?? "";
-  const filteredRows = rows.filter((r) => {
-    if (!searchLower) return true;
-    return (
-      r.title.toLowerCase().includes(searchLower) ||
-      r.period.toLowerCase().includes(searchLower) ||
-      r.summary.toLowerCase().includes(searchLower)
-    );
-  });
+  const filteredRows = rows
+    .filter((r) => {
+      if (!hasInternalGovernanceAccess) {
+        if (
+          r.status !== "APPROVED" ||
+          (r.classification !== "STAKEHOLDER" && r.classification !== "PUBLIC")
+        ) {
+          return false;
+        }
+      }
+      if (!searchLower) return true;
+      return (
+        r.title.toLowerCase().includes(searchLower) ||
+        r.period.toLowerCase().includes(searchLower) ||
+        r.summary.toLowerCase().includes(searchLower)
+      );
+    })
+    .sort((a, b) => {
+      if (sortOption === "UPDATED_DESC") {
+        return b.updatedAt.getTime() - a.updatedAt.getTime();
+      }
+      if (sortOption === "PERIOD_DESC") {
+        const cmp = getPeriodSortKey(b).localeCompare(getPeriodSortKey(a));
+        return cmp !== 0 ? cmp : b.updatedAt.getTime() - a.updatedAt.getTime();
+      }
+      if (sortOption === "PERIOD_ASC") {
+        const cmp = getPeriodSortKey(a).localeCompare(getPeriodSortKey(b));
+        return cmp !== 0 ? cmp : a.updatedAt.getTime() - b.updatedAt.getTime();
+      }
+      if (sortOption === "TITLE_ASC") {
+        return a.title.localeCompare(b.title, "id");
+      }
+      const prioA = REPORT_SORT_PRIORITY[a.status as ReportStatus] ?? 99;
+      const prioB = REPORT_SORT_PRIORITY[b.status as ReportStatus] ?? 99;
+      if (prioA !== prioB) return prioA - prioB;
+      return b.updatedAt.getTime() - a.updatedAt.getTime();
+    });
 
   const reportIds = filteredRows.map((r) => r.id);
   const rawLogs = await findWorkflowLogsByReportIds(reportIds);
@@ -404,6 +641,8 @@ export async function listGovernanceReportsForWorkspace(
       reportType: typeCode,
       reportTypeLabel: REPORT_TYPE_LABELS[typeCode] ?? typeCode,
       period: row.period,
+      periodStart: row.periodStart ?? null,
+      periodEnd: row.periodEnd ?? null,
       summary: row.summary,
       status: row.status as ReportStatus,
       classification: row.classification,
@@ -418,5 +657,31 @@ export async function listGovernanceReportsForWorkspace(
   });
 
   return ok(items);
+}
+
+export async function getGovernanceWorkspaceSummary(
+  user: SessionUser | null | undefined
+): Promise<GovernanceWorkspaceSummaryDTO> {
+  const authz = authorizeReadReports(user);
+  if (!authz.success) {
+    return { totalCount: 0, inProgressCount: 0, approvedCount: 0 };
+  }
+
+  const serviceUnitIds = Array.from(
+    new Set((user?.memberships ?? []).map((m) => m.serviceUnitId))
+  );
+  if (serviceUnitIds.length === 0) {
+    return { totalCount: 0, inProgressCount: 0, approvedCount: 0 };
+  }
+
+  const hasInternalGovernanceAccess =
+    can(user, "report.create") ||
+    can(user, "report.review") ||
+    can(user, "report.approve") ||
+    can(user, "audit.read");
+
+  return summarizeReportsByUnitIds(serviceUnitIds, {
+    stakeholderOnly: !hasInternalGovernanceAccess,
+  });
 }
 

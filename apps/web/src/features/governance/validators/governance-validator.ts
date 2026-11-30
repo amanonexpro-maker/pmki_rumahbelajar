@@ -23,8 +23,26 @@ export const DATA_CLASSIFICATION_VALUES = [
   "CONFIDENTIAL",
 ] as const;
 
-export const createReportSchema = z.object({
-  serviceUnitId: z.string().uuid().optional(),
+const isoDateOptionalSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal periode harus YYYY-MM-DD.")
+  .optional()
+  .nullable();
+
+const periodRangeRefinement = (
+  val: { periodStart?: string | null; periodEnd?: string | null },
+  ctx: z.RefinementCtx
+) => {
+  if (val.periodStart && val.periodEnd && val.periodStart > val.periodEnd) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["period"],
+      message: "Tanggal mulai periode tidak boleh melebihi tanggal selesai.",
+    });
+  }
+};
+
+const reportBaseFields = {
   title: z
     .string()
     .trim()
@@ -38,24 +56,64 @@ export const createReportSchema = z.object({
     .trim()
     .min(3, "Masukkan periode laporan (contoh: Triwulan IV 2026).")
     .max(80, "Periode laporan maksimal 80 karakter."),
+  periodStart: isoDateOptionalSchema,
+  periodEnd: isoDateOptionalSchema,
   summary: z
     .string()
     .trim()
-    .min(20, "Tuliskan ringkasan capaian dan evaluasi laporan (minimal 20 karakter).")
+    .min(
+      20,
+      "Tuliskan ringkasan capaian dan evaluasi laporan (minimal 20 karakter)."
+    )
     .max(4000, "Ringkasan laporan maksimal 4000 karakter."),
-  classification: z.enum(DATA_CLASSIFICATION_VALUES).default("INTERNAL"),
-});
+};
+
+export const createReportSchema = z
+  .object({
+    serviceUnitId: z.string().uuid().optional(),
+    ...reportBaseFields,
+    classification: z.enum(DATA_CLASSIFICATION_VALUES).default("INTERNAL"),
+  })
+  .superRefine(periodRangeRefinement);
 
 export type CreateReportInput = z.infer<typeof createReportSchema>;
 
-export const createReportFormSchema = createReportSchema.pick({
-  title: true,
-  reportType: true,
-  period: true,
-  summary: true,
-});
+export const createReportFormSchema = z
+  .object(reportBaseFields)
+  .superRefine(periodRangeRefinement);
 
 export type CreateReportFormValues = z.infer<typeof createReportFormSchema>;
+
+export const updateReportDraftSchema = z
+  .object({
+    reportId: z.string().uuid("ID laporan tidak valid."),
+    ...reportBaseFields,
+    classification: z.enum(DATA_CLASSIFICATION_VALUES).default("INTERNAL"),
+  })
+  .superRefine(periodRangeRefinement);
+
+export type UpdateReportDraftInput = z.infer<typeof updateReportDraftSchema>;
+
+export const archiveReportDraftSchema = z.object({
+  reportId: z.string().uuid("ID laporan tidak valid."),
+});
+
+export type ArchiveReportDraftInput = z.infer<typeof archiveReportDraftSchema>;
+
+export const periodRangeQuerySchema = z
+  .object({
+    startDate: isoDateOptionalSchema,
+    endDate: isoDateOptionalSchema,
+  })
+  .superRefine((val, ctx) => {
+    if (val.startDate && val.endDate && val.startDate > val.endDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["startDate"],
+        message: "Tanggal mulai periode tidak boleh melebihi tanggal selesai.",
+      });
+    }
+  });
 
 export const transitionReportStatusSchema = z
   .object({

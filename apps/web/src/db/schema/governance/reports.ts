@@ -1,4 +1,4 @@
-import { index, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { date, index, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import {
   archiveColumns,
   auditColumns,
@@ -23,6 +23,8 @@ export const reports = pgTable(
     title: text("title").notNull(),
     reportType: reportTypeEnum("report_type").notNull(),
     period: text("period").notNull(),
+    periodStart: date("period_start"),
+    periodEnd: date("period_end"),
     summary: text("summary").notNull(),
     status: reportStatusEnum("status").notNull().default("DRAFT"),
     classification: dataClassificationEnum("classification")

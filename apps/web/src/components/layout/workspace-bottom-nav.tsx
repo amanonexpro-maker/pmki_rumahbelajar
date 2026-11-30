@@ -100,17 +100,26 @@ export function WorkspaceBottomNav({
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-1 py-2 text-[10px] transition-colors duration-200 focus-ring rounded-xs",
+                    "flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] transition-colors duration-150 focus-ring rounded-xs",
                     isActive
-                      ? "font-semibold text-primary"
+                      ? "font-semibold text-foreground"
                       : "font-normal text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  <IconComponent
-                    aria-hidden="true"
-                    className="w-5 h-5 shrink-0"
-                    strokeWidth={2}
-                  />
+                  <span
+                    className={cn(
+                      "flex h-7 w-11 items-center justify-center rounded-pill transition-colors duration-150",
+                      isActive
+                        ? "bg-primary-soft text-primary"
+                        : "bg-transparent text-muted-foreground"
+                    )}
+                  >
+                    <IconComponent
+                      aria-hidden="true"
+                      className="w-5 h-5 shrink-0"
+                      strokeWidth={isActive ? 2.2 : 1.9}
+                    />
+                  </span>
                   <span className="truncate max-w-full px-1">{item.label}</span>
                 </Link>
               </li>
@@ -126,17 +135,26 @@ export function WorkspaceBottomNav({
               aria-expanded={moreOpen}
               onClick={() => setMoreOpen(true)}
               className={cn(
-                "flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-1 py-2 text-[10px] transition-colors duration-200 focus-ring rounded-xs",
+                "flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] transition-colors duration-150 focus-ring rounded-xs",
                 moreOpen || isOtherActive
-                  ? "font-semibold text-primary"
+                  ? "font-semibold text-foreground"
                   : "font-normal text-muted-foreground hover:text-foreground"
               )}
             >
-              <LainnyaIcon
-                aria-hidden="true"
-                className="w-5 h-5 shrink-0"
-                strokeWidth={2}
-              />
+              <span
+                className={cn(
+                  "flex h-7 w-11 items-center justify-center rounded-pill transition-colors duration-150",
+                  moreOpen || isOtherActive
+                    ? "bg-primary-soft text-primary"
+                    : "bg-transparent text-muted-foreground"
+                )}
+              >
+                <LainnyaIcon
+                  aria-hidden="true"
+                  className="w-5 h-5 shrink-0"
+                  strokeWidth={moreOpen || isOtherActive ? 2.2 : 1.9}
+                />
+              </span>
               <span className="truncate max-w-full px-1">Lainnya</span>
             </button>
           </li>

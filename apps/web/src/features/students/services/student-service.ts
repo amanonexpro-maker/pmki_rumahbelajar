@@ -392,6 +392,27 @@ export async function countStudentsForDashboard(
 }
 
 /**
+ * Privacy-safe aggregate student count for the Public Portal (`11 §20`).
+ * Exposes ONLY aggregate non-PII counts for a service unit.
+ */
+export async function countPublicStudentsForUnit(
+  serviceUnitId: string
+): Promise<{
+  activeCount: number;
+  totalEnrolledOrVerifiedCount: number;
+}> {
+  if (!serviceUnitId) {
+    return { activeCount: 0, totalEnrolledOrVerifiedCount: 0 };
+  }
+  const metrics = await countStudentMetricsByUnitIds([serviceUnitId]);
+  return {
+    activeCount: metrics.activeCount,
+    totalEnrolledOrVerifiedCount:
+      metrics.activeCount + metrics.verifiedAwaitingClassCount,
+  };
+}
+
+/**
  * Soft-archive a single student (`student.archive`).
  * Never executes physical DELETE (04 §25).
  */

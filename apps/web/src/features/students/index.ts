@@ -17,6 +17,7 @@ export { getConfidentialGuardianForStudent } from "./services/guardian-service";
 export {
   archiveStudent,
   archiveStudentsBulk,
+  countPublicStudentsForUnit,
   countStudentsForDashboard,
   getStudentDetailForWorkspace,
   getStudentSummariesByIds,

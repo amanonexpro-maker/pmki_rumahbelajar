@@ -22,6 +22,7 @@ function revalidateAcademicYearConsumers(serviceUnitId?: string) {
   revalidatePath("/workspace/reports");
   revalidatePath("/");
   revalidatePath("/program");
+  revalidatePath("/kabar");
 }
 
 export async function createAcademicYearAction(

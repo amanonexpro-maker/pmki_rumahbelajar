@@ -1,4 +1,9 @@
-import { listPublicActiveTeachersForUnit } from "@/features/academic";
+import {
+  getActiveAcademicYear,
+  listClassesForServiceUnit,
+  listPublicActiveTeachersForUnit,
+  type ClassSummaryDTO,
+} from "@/features/academic";
 import { listPublicOptInIdentityProfiles } from "@/features/identity";
 import {
   listPublicGalleryMedia,
@@ -14,6 +19,7 @@ import {
   PUBLICATION_CATEGORY_LABELS,
   type PublicationDTO,
 } from "@/features/publishing";
+import { countPublicStudentsForUnit } from "@/features/students";
 import { formatToIndonesianStandard } from "@/utils/date-formatter";
 import {
   CANONICAL_AUTHENTIC_ALBUMS,
@@ -28,6 +34,8 @@ import {
 import type {
   ArticleContent,
   GalleryPhoto,
+  PublicActiveClassDTO,
+  PublicAgendaItemDTO,
   PublicContent,
   PublicGalleryItemDTO,
   PublicNewsItemDTO,
@@ -319,99 +327,247 @@ export async function getPublicArticleDetail(
   return null;
 }
 
+const CATEGORY_ORDER: Record<"TK" | "SD" | "SMP", number> = {
+  TK: 1,
+  SD: 2,
+  SMP: 3,
+};
+
+export function mapPublicActiveClasses(
+  rawClasses: ClassSummaryDTO[]
+): PublicActiveClassDTO[] {
+  return rawClasses
+    .filter((c) => c.active)
+    .map((c) => {
+      const cat = (
+        c.category === "TK" || c.category === "SD" || c.category === "SMP"
+          ? c.category
+          : "SD"
+      ) as "TK" | "SD" | "SMP";
+      const remainingSeats = Math.max(0, c.capacity - c.enrolledCount);
+      const ratio = c.capacity > 0 ? remainingSeats / c.capacity : 0;
+      const availabilityStatus: "AVAILABLE" | "LIMITED" | "FULL" =
+        remainingSeats <= 0
+          ? "FULL"
+          : ratio <= 0.25 || remainingSeats <= 3
+            ? "LIMITED"
+            : "AVAILABLE";
+      const availabilityLabel: "Tersedia" | "Hampir penuh" | "Penuh" =
+        availabilityStatus === "FULL"
+          ? "Penuh"
+          : availabilityStatus === "LIMITED"
+            ? "Hampir penuh"
+            : "Tersedia";
+
+      return {
+        id: c.id,
+        name: c.name,
+        category: cat,
+        roomName: c.roomName,
+        capacity: c.capacity,
+        enrolledCount: c.enrolledCount,
+        remainingSeats,
+        availabilityStatus,
+        availabilityLabel,
+        mainTeacherName: c.mainTeacherName,
+      };
+    })
+    .sort((a, b) => {
+      const catDiff = CATEGORY_ORDER[a.category] - CATEGORY_ORDER[b.category];
+      if (catDiff !== 0) return catDiff;
+      return a.name.localeCompare(b.name, "id");
+    });
+}
+
+export function deriveEducationLevelsLabel(
+  activeClasses: PublicActiveClassDTO[]
+): string {
+  const present = (["TK", "SD", "SMP"] as const).filter((cat) =>
+    activeClasses.some((c) => c.category === cat)
+  );
+  if (present.length === 0) return "TK – SMP";
+  if (present.length === 1) return `Jenjang ${present[0]}`;
+  return `${present[0]} – ${present[present.length - 1]}`;
+}
+
+export function extractUpcomingAgendas(
+  newsItems: PublicNewsItemDTO[]
+): PublicAgendaItemDTO[] {
+  return newsItems
+    .filter((item) => item.category === "AGENDA")
+    .slice(0, 6)
+    .map((item) => ({
+      id: item.id,
+      slug: item.slug,
+      title: item.title,
+      dateLabel: item.eventDate ?? item.publishedDateFormatted,
+      location: item.eventLocation,
+      excerpt: item.excerpt,
+    }));
+}
+
 /**
  * Cross-Domain Public Portal Application Service (`11 §20–21`).
- * Fetches public data strictly through `organization`, `media`, and `publishing` Public APIs.
+ * Fetches public data strictly through `organization`, `academic`, `students`,
+ * `identity`, `media`, and `publishing` Public APIs.
  */
 export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
   let rawGallery: MediaAssetDTO[] = [];
   let rawPublications: PublicationDTO[] = [];
+  let galleryQueryFailed = false;
+  let publicationsQueryFailed = false;
   let resolvedServiceUnitId: string | undefined;
+  let resolvedServiceUnitName = "Rumah Belajar Griya Asih Lawang";
+  let resolvedOrganizationName = "PMKI Mupel Jawa Timur";
 
-  try {
-    const timeoutMs = process.env.VITEST ? 15000 : 1500;
-    const pilotScope = await Promise.race([
-      getDefaultPilotServiceUnit(),
-      new Promise<null>((_, reject) =>
+  const timeoutMs = process.env.VITEST ? 15000 : 2500;
+  const withTimeout = <T,>(promise: Promise<T>, scope: string): Promise<T> =>
+    Promise.race([
+      promise,
+      new Promise<never>((_, reject) =>
         setTimeout(
-          () => reject(new PublicDataTimeoutError("pilot service unit", timeoutMs)),
+          () => reject(new PublicDataTimeoutError(scope, timeoutMs)),
           timeoutMs
         )
       ),
-    ]).catch((err) => {
-      console.warn("[getPublicPortalData] FAIL-LOUD: Pilot service unit query timed out or failed:", err);
+    ]);
+
+  try {
+    const pilotScope = await withTimeout(
+      getDefaultPilotServiceUnit(),
+      "pilot service unit"
+    ).catch((err) => {
+      console.warn(
+        "[getPublicPortalData] FAIL-LOUD: Pilot service unit query timed out or failed:",
+        err
+      );
       return null;
     });
-    const serviceUnitId = pilotScope?.serviceUnitId;
-    resolvedServiceUnitId = serviceUnitId;
+
+    if (pilotScope) {
+      resolvedServiceUnitId = pilotScope.serviceUnitId;
+    }
 
     const [galleryRes, pubRes] = await Promise.allSettled([
-      Promise.race([
-        listPublicGalleryMedia(serviceUnitId),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new PublicDataTimeoutError("gallery media", timeoutMs)),
-            timeoutMs
-          )
-        ),
-      ]),
-      Promise.race([
-        listPublishedContent(serviceUnitId),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new PublicDataTimeoutError("published content", timeoutMs)),
-            timeoutMs
-          )
-        ),
-      ]),
+      withTimeout(listPublicGalleryMedia(resolvedServiceUnitId), "gallery media"),
+      withTimeout(
+        listPublishedContent(resolvedServiceUnitId),
+        "published content"
+      ),
     ]);
 
     if (galleryRes.status === "fulfilled") {
       rawGallery = galleryRes.value;
     } else {
-      console.warn("[getPublicPortalData] FAIL-LOUD: Gallery query failed/timed out, activating defined canonical fallback:", galleryRes.reason);
+      galleryQueryFailed = true;
+      console.warn(
+        "[getPublicPortalData] FAIL-LOUD: Gallery query failed/timed out, activating defined canonical fallback:",
+        galleryRes.reason
+      );
     }
 
     if (pubRes.status === "fulfilled") {
       rawPublications = pubRes.value;
     } else {
-      console.warn("[getPublicPortalData] FAIL-LOUD: Publications query failed/timed out, activating defined canonical fallback:", pubRes.reason);
+      publicationsQueryFailed = true;
+      console.warn(
+        "[getPublicPortalData] FAIL-LOUD: Publications query failed/timed out, activating defined canonical fallback:",
+        pubRes.reason
+      );
     }
   } catch (err) {
-    console.error("[getPublicPortalData] FAIL-LOUD: Transient database failure encountered:", err);
+    galleryQueryFailed = true;
+    publicationsQueryFailed = true;
+    console.error(
+      "[getPublicPortalData] FAIL-LOUD: Transient database failure encountered:",
+      err
+    );
   }
 
   const mappedGallery = filterAndMapPublicGalleryItems(rawGallery);
   const galleryItems =
     mappedGallery.length > 0
       ? mappedGallery
-      : CANONICAL_AUTHENTIC_ALBUMS.map((album, idx) => ({
-          id: `canonical-album-${idx + 1}`,
-          slug: album.slug,
-          title: album.title,
-          description: album.description,
-          category: "KEGIATAN" as const,
-          categoryLabel: "Kegiatan belajar",
-          capturedDate: formatToIndonesianStandard(album.date, "24 Oktober 2026"),
-          date: formatToIndonesianStandard(album.date, "24 Oktober 2026"),
-          rawTimestamp: album.date,
-          signedReadUrl: album.photos[0]?.url ?? "/images/gallery/griya_asih_4.jpg",
-          signedUrlTtlSeconds: 3600,
-          privacyReviewed: true as const,
-          eligibleForPublic: true as const,
-        }));
+      : galleryQueryFailed
+        ? CANONICAL_AUTHENTIC_ALBUMS.map((album, idx) => ({
+            id: `canonical-album-${idx + 1}`,
+            slug: album.slug,
+            title: album.title,
+            description: album.description,
+            category: "KEGIATAN" as const,
+            categoryLabel: "Kegiatan belajar",
+            capturedDate: formatToIndonesianStandard(album.date, "24 Oktober 2026"),
+            date: formatToIndonesianStandard(album.date, "24 Oktober 2026"),
+            rawTimestamp: album.date,
+            signedReadUrl: album.photos[0]?.url ?? "/images/gallery/griya_asih_4.jpg",
+            signedUrlTtlSeconds: 3600,
+            privacyReviewed: true as const,
+            eligibleForPublic: true as const,
+          }))
+        : [];
 
   const mappedNews = filterAndMapPublicNewsItems(rawPublications);
-  const newsItems = (
-    mappedNews.length > 0 ? mappedNews : CANONICAL_AUTHENTIC_PUBLICATIONS
-  ).filter((post) => post.slug !== "sosialisasi-persiapan-ebta-sd-kelas-6");
+  const newsItems =
+    mappedNews.length > 0
+      ? mappedNews
+      : publicationsQueryFailed
+        ? CANONICAL_AUTHENTIC_PUBLICATIONS.filter(
+            (post) => post.slug !== "sosialisasi-persiapan-ebta-sd-kelas-6"
+          )
+        : [];
 
-  const [publicProfiles, dbActiveTeachers] = await Promise.all([
-    listPublicOptInIdentityProfiles().catch(() => []),
+  const [
+    publicProfilesRes,
+    dbActiveTeachersRes,
+    activeYearRes,
+    studentCountsRes,
+  ] = await Promise.allSettled([
+    withTimeout(listPublicOptInIdentityProfiles(), "public identity profiles"),
     resolvedServiceUnitId
-      ? listPublicActiveTeachersForUnit(resolvedServiceUnitId).catch(() => [])
+      ? withTimeout(
+          listPublicActiveTeachersForUnit(resolvedServiceUnitId),
+          "public active teachers"
+        )
       : Promise.resolve([]),
+    resolvedServiceUnitId
+      ? withTimeout(
+          getActiveAcademicYear(resolvedServiceUnitId),
+          "active academic year"
+        )
+      : Promise.resolve(null),
+    resolvedServiceUnitId
+      ? withTimeout(
+          countPublicStudentsForUnit(resolvedServiceUnitId),
+          "public student counts"
+        )
+      : Promise.resolve(null),
   ]);
+
+  const publicProfiles =
+    publicProfilesRes.status === "fulfilled" ? publicProfilesRes.value : [];
+  const dbActiveTeachers =
+    dbActiveTeachersRes.status === "fulfilled" ? dbActiveTeachersRes.value : [];
+  const teachersQueryFailed = dbActiveTeachersRes.status === "rejected";
+  const activeAcademicYear =
+    activeYearRes.status === "fulfilled" ? activeYearRes.value : null;
+  const studentCounts =
+    studentCountsRes.status === "fulfilled" ? studentCountsRes.value : null;
+
+  const rawActiveClasses = resolvedServiceUnitId
+    ? await withTimeout(
+        listClassesForServiceUnit(
+          resolvedServiceUnitId,
+          activeAcademicYear?.id
+        ),
+        "public active classes"
+      ).catch(() => [])
+    : [];
+
+  const activeClasses = mapPublicActiveClasses(rawActiveClasses);
+  const totalRemainingSeats = activeClasses.reduce(
+    (sum, c) => sum + c.remainingSeats,
+    0
+  );
 
   const profileById = new Map(publicProfiles.map((p) => [p.id, p]));
   const profileByName = new Map(
@@ -432,42 +588,51 @@ export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
             originInstitution:
               t.originSchool ??
               matched?.affiliation ??
-              "Rumah Belajar Griya Asih Lawang",
+              resolvedServiceUnitName,
             focusRole:
               matched?.expertise ??
               (t.isCoordinator ? "Koordinator Pengajar" : "Pengajar Relawan"),
+            isCoordinator: t.isCoordinator,
             avatarUrl: matched?.avatarUrl ?? null,
             publicBio: matched?.publicBio ?? null,
           };
         })
-      : PUBLIC_VOLUNTEER_TEACHERS.map((teacher) => {
-          const matched = profileByName.get(teacher.name.trim().toLowerCase());
-          if (!matched) return teacher;
-          matchedProfileIds.add(matched.id);
-          return {
-            ...teacher,
-            avatarUrl: matched.avatarUrl ?? teacher.avatarUrl,
-            publicBio: matched.publicBio ?? teacher.publicBio,
-            originInstitution: matched.affiliation ?? teacher.originInstitution,
-            focusRole: matched.expertise ?? teacher.focusRole,
-          };
-        });
+      : teachersQueryFailed
+        ? PUBLIC_VOLUNTEER_TEACHERS.map((teacher) => {
+            const matched = profileByName.get(teacher.name.trim().toLowerCase());
+            if (!matched) return teacher;
+            matchedProfileIds.add(matched.id);
+            return {
+              ...teacher,
+              avatarUrl: matched.avatarUrl ?? teacher.avatarUrl,
+              publicBio: matched.publicBio ?? teacher.publicBio,
+              originInstitution: matched.affiliation ?? teacher.originInstitution,
+              focusRole: matched.expertise ?? teacher.focusRole,
+            };
+          })
+        : [];
 
   const dynamicOptInMembers = publicProfiles
     .filter((p) => !matchedProfileIds.has(p.id))
     .map((p) => ({
       name: p.name,
-      originInstitution: p.affiliation ?? "Rumah Belajar Griya Asih Lawang",
+      originInstitution: p.affiliation ?? resolvedServiceUnitName,
       focusRole: p.expertise ?? "Tim Pelayanan",
       avatarUrl: p.avatarUrl,
       publicBio: p.publicBio,
     }));
 
   const volunteerTeachers = [...baseTeachers, ...dynamicOptInMembers];
+  const liveStudentCount = studentCounts
+    ? studentCounts.totalEnrolledOrVerifiedCount
+    : null;
+  const educationLevelsValue = deriveEducationLevelsLabel(activeClasses);
+  const upcomingAgendas = extractUpcomingAgendas(newsItems);
 
   return {
-    serviceUnitName: "Rumah Belajar Griya Asih Lawang",
-    organizationName: "PMKI Mupel Jawa Timur",
+    serviceUnitName: resolvedServiceUnitName,
+    organizationName: resolvedOrganizationName,
+    activeAcademicYearName: activeAcademicYear?.name ?? null,
     locationFull: CANONICAL_PUBLIC_COPY.locationFull,
     subDistrictsLabel: CANONICAL_PUBLIC_COPY.subDistrictsLabel,
     scheduleDay: CANONICAL_PUBLIC_COPY.scheduleDay,
@@ -480,13 +645,18 @@ export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
     sloganIndonesian: CANONICAL_PUBLIC_COPY.sloganIndonesian,
     philosophyQuote: CANONICAL_PUBLIC_COPY.philosophyQuote,
     metrics: {
-      registeredStudentsValue: "80+",
-      registeredStudentsLabel: "Peserta didik terdaftar",
-      volunteerTeachersValue: "13",
+      registeredStudentsValue:
+        liveStudentCount !== null ? String(liveStudentCount) : "—",
+      registeredStudentsLabel: "Peserta didik aktif",
+      volunteerTeachersValue: String(volunteerTeachers.length),
       volunteerTeachersLabel: "Pengajar relawan",
-      educationLevelsValue: "TK – SMP 8",
-      educationLevelsLabel: "Jenjang pendidikan",
+      educationLevelsValue,
+      educationLevelsLabel: "Jenjang belajar",
+      activeClassesCount: activeClasses.length,
+      totalRemainingSeats,
     },
+    activeClasses,
+    upcomingAgendas,
     programs: PUBLIC_PROGRAMS_LIST,
     gradeTargets: PUBLIC_GRADE_TARGETS,
     scheduleSlots: PUBLIC_SCHEDULE_SLOTS,

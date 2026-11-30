@@ -20,12 +20,11 @@ const BOTTOM_NAV_ITEMS: readonly BottomNavItem[] = [
 ] as const;
 
 /**
- * Public Bottom Navigation Bar (Fase 14 Step 3, UI-UX §30–31, 03 §9).
- * - 4 item kanonik: [Beranda] [Program] [Kabar] [Kontak].
- * - Item "Daftar" dihapus total dari bottom nav.
- * - Mobile-only (< md). Seluruh item proporsional setara tanpa hierarki buatan.
- * - Touch target >= 44px (min-h-11), safe-area padding dihormati.
- * - Menggunakan ICON_MAP dari registry semantik (anti-drift).
+ * Public Bottom Navigation Bar (Clean Native Editorial, UI-UX §30–31, 03 §9).
+ * - Docked solid bar di tepi bawah (tanpa floating gimmick), menghormati safe-area.
+ * - Active indicator: kapsul lembut `bg-primary-soft` hanya di belakang ikon aktif.
+ * - 4 item kanonik setara: [Beranda] [Program] [Kabar] [Kontak].
+ * - Touch target >= 44px, menggunakan ICON_MAP (anti-drift).
  */
 export function PublicBottomNav() {
   const pathname = usePathname();
@@ -33,12 +32,18 @@ export function PublicBottomNav() {
   return (
     <nav
       aria-label="Navigasi cepat situs publik"
-      className="fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-border-subtle pb-[max(env(safe-area-inset-bottom,0px),16px)] md:hidden"
+      className="fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-border-subtle pb-[max(env(safe-area-inset-bottom,0px),12px)] md:hidden"
     >
-      <ul className="flex h-16 items-stretch justify-around">
+      <ul className="flex h-16 items-stretch justify-around px-2">
         {BOTTOM_NAV_ITEMS.map((item) => {
           const isActive =
-            item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+            item.href === "/"
+              ? pathname === "/"
+              : item.href === "/kontak"
+                ? pathname.startsWith("/kontak") ||
+                  pathname.startsWith("/pendaftaran") ||
+                  pathname.startsWith("/registration")
+                : pathname.startsWith(item.href);
           const Icon = ICON_MAP[item.iconKey];
 
           return (
@@ -47,18 +52,29 @@ export function PublicBottomNav() {
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-1 py-2 text-[10px] transition-colors duration-200 focus-ring rounded-xs",
+                  "flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] transition-colors duration-150 focus-ring rounded-xs",
                   isActive
-                    ? "font-semibold text-primary"
+                    ? "font-semibold text-foreground"
                     : "font-normal text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Icon
-                  aria-hidden="true"
-                  className="w-5 h-5 shrink-0"
-                  strokeWidth={2}
-                />
-                <span className="truncate max-w-full px-1">{item.label}</span>
+                <span
+                  className={cn(
+                    "flex h-7 w-12 items-center justify-center rounded-pill transition-colors duration-150",
+                    isActive
+                      ? "bg-primary-soft text-primary"
+                      : "bg-transparent text-muted-foreground"
+                  )}
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className="w-5 h-5 shrink-0"
+                    strokeWidth={isActive ? 2.2 : 1.9}
+                  />
+                </span>
+                <span className="truncate max-w-full px-1 leading-tight">
+                  {item.label}
+                </span>
               </Link>
             </li>
           );

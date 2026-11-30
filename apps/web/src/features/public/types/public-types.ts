@@ -131,9 +131,32 @@ export interface GalleryAlbumContent {
 
 export type PublicContent = ArticleContent | GalleryAlbumContent;
 
+export interface PublicActiveClassDTO {
+  id: string;
+  name: string;
+  category: "TK" | "SD" | "SMP";
+  roomName: string | null;
+  capacity: number;
+  enrolledCount: number;
+  remainingSeats: number;
+  availabilityStatus: "AVAILABLE" | "LIMITED" | "FULL";
+  availabilityLabel: "Tersedia" | "Hampir penuh" | "Penuh";
+  mainTeacherName: string | null;
+}
+
+export interface PublicAgendaItemDTO {
+  id: string;
+  slug: string;
+  title: string;
+  dateLabel: string;
+  location: string | null;
+  excerpt: string;
+}
+
 export interface PublicPortalDataDTO {
   serviceUnitName: string;
   organizationName: string;
+  activeAcademicYearName: string | null;
   locationFull: string;
   subDistrictsLabel: string;
   scheduleDay: string;
@@ -152,7 +175,11 @@ export interface PublicPortalDataDTO {
     volunteerTeachersValue: string;
     educationLevelsLabel: string;
     educationLevelsValue: string;
+    activeClassesCount: number;
+    totalRemainingSeats: number;
   };
+  activeClasses: PublicActiveClassDTO[];
+  upcomingAgendas: PublicAgendaItemDTO[];
   programs: PublicProgramItemDTO[];
   gradeTargets: PublicGradeTargetDTO[];
   scheduleSlots: PublicScheduleSlotDTO[];

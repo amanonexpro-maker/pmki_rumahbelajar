@@ -605,3 +605,117 @@ describe("Fase 9 — Public Experience: Copywriting, Privacy Filters, Terminolog
   });
 });
 
+describe("Public Live Workspace Data Mappers (Zero-Hardcode Sync)", () => {
+  it("maps active classes with seat availability labels and derives education levels range", async () => {
+    const { mapPublicActiveClasses, deriveEducationLevelsLabel } = await import(
+      "./index"
+    );
+
+    const mapped = mapPublicActiveClasses([
+      {
+        id: "cls-smp",
+        organizationId: "org-1",
+        serviceUnitId: "unit-1",
+        academicYearId: "year-1",
+        programId: null,
+        name: "SMP Kelas 7-8",
+        category: "SMP",
+        capacity: 20,
+        roomName: "Ruang B",
+        active: true,
+        enrolledCount: 20,
+        remainingSeats: 0,
+        isFull: true,
+        mainTeacherName: "Ms. Evi",
+      },
+      {
+        id: "cls-sd",
+        organizationId: "org-1",
+        serviceUnitId: "unit-1",
+        academicYearId: "year-1",
+        programId: null,
+        name: "SD Kelas 2",
+        category: "SD",
+        capacity: 20,
+        roomName: "Ruang A",
+        active: true,
+        enrolledCount: 18,
+        remainingSeats: 2,
+        isFull: false,
+        mainTeacherName: null,
+      },
+      {
+        id: "cls-inactive",
+        organizationId: "org-1",
+        serviceUnitId: "unit-1",
+        academicYearId: "year-1",
+        programId: null,
+        name: "TK Lama",
+        category: "TK",
+        capacity: 15,
+        roomName: "Ruang C",
+        active: false,
+        enrolledCount: 0,
+        remainingSeats: 15,
+        isFull: false,
+        mainTeacherName: null,
+      },
+    ]);
+
+    expect(mapped).toHaveLength(2);
+    expect(mapped[0].id).toBe("cls-sd");
+    expect(mapped[0].availabilityStatus).toBe("LIMITED");
+    expect(mapped[0].availabilityLabel).toBe("Hampir penuh");
+    expect(mapped[0].remainingSeats).toBe(2);
+
+    expect(mapped[1].id).toBe("cls-smp");
+    expect(mapped[1].availabilityStatus).toBe("FULL");
+    expect(mapped[1].availabilityLabel).toBe("Penuh");
+    expect(mapped[1].remainingSeats).toBe(0);
+
+    expect(deriveEducationLevelsLabel(mapped)).toBe("SD – SMP");
+    expect(deriveEducationLevelsLabel([])).toBe("TK – SMP");
+  });
+
+  it("extracts upcoming agendas strictly from PUBLISHED AGENDA publications", async () => {
+    const { extractUpcomingAgendas } = await import("./index");
+    const agendas = extractUpcomingAgendas([
+      {
+        id: "p-1",
+        title: "Berita Biasa",
+        slug: "berita-biasa",
+        category: "BERITA",
+        categoryLabel: "Berita",
+        excerpt: "Ringkasan berita",
+        content: "Isi berita",
+        coverSignedUrl: "/images/gallery/griya_asih_1.jpg",
+        publishedAt: "2026-10-01T00:00:00Z",
+        publishedDateFormatted: "1 Oktober 2026",
+        authorLabel: "Tim Pelayanan",
+        eventDate: null,
+        eventLocation: null,
+      },
+      {
+        id: "p-2",
+        title: "Pertemuan Orang Tua",
+        slug: "pertemuan-orang-tua",
+        category: "AGENDA",
+        categoryLabel: "Agenda",
+        excerpt: "Diskusi semester ganjil",
+        content: "Isi agenda",
+        coverSignedUrl: "/images/gallery/griya_asih_4.jpg",
+        publishedAt: "2026-10-05T00:00:00Z",
+        publishedDateFormatted: "5 Oktober 2026",
+        authorLabel: "Tim Pelayanan",
+        eventDate: "28 November 2026",
+        eventLocation: "RAAL Griya Asih",
+      },
+    ]);
+
+    expect(agendas).toHaveLength(1);
+    expect(agendas[0].slug).toBe("pertemuan-orang-tua");
+    expect(agendas[0].dateLabel).toBe("28 November 2026");
+    expect(agendas[0].location).toBe("RAAL Griya Asih");
+  });
+});
+

@@ -41,13 +41,13 @@ export default async function PublicContactPage() {
       <PublicNavbar activeSection="kontak" />
 
       <main className="flex-1 py-8 sm:py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-14">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 sm:space-y-14">
           {/* 1. Header Editorial (Pusat Pelayanan Komunitas, Tanpa CTA Button) */}
           <div className="space-y-2 max-w-2xl text-left">
             <p className="type-eyebrow text-primary uppercase tracking-wider">
               Pusat Pelayanan &amp; Komunitas
             </p>
-            <h1 className="font-sans text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-foreground">
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
               Kontak &amp; Layanan Komunitas
             </h1>
             <p className="font-sans text-xs sm:text-sm text-secondary-foreground leading-relaxed">
@@ -88,7 +88,8 @@ export default async function PublicContactPage() {
                     Program Bimbingan Belajar
                   </h3>
                   <p className="text-xs text-secondary-foreground leading-relaxed">
-                    Pelajari 4 program bimbingan belajar, metode penalaran matematika, literasi membaca, dan profil 13 pengajar relawan.
+                    Pelajari kelas aktif, 4 pilar kurikulum bimbingan belajar,
+                    jadwal mingguan, dan profil para pengajar relawan kami.
                   </p>
                 </div>
                 <div>

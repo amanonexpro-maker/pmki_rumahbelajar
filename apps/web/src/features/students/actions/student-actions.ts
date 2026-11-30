@@ -21,6 +21,11 @@ import {
  * Thin Server Actions for Students Domain (09 §6–8).
  * Zod validation, RBAC, scope, policy, and audit happen inside Domain Services.
  */
+function revalidateStudentPublicConsumers() {
+  revalidatePath("/");
+  revalidatePath("/program");
+}
+
 export async function submitPublicRegistrationAction(
   payload: unknown
 ): Promise<
@@ -36,6 +41,7 @@ export async function submitPublicRegistrationAction(
   if (result.success) {
     revalidatePath("/workspace/students");
     revalidatePath("/workspace");
+    revalidateStudentPublicConsumers();
   }
   return result;
 }
@@ -55,6 +61,7 @@ export async function verifyStudentRegistrationAction(
     revalidatePath("/workspace/students");
     revalidatePath(`/workspace/students/${result.data.studentId}`);
     revalidatePath("/workspace");
+    revalidateStudentPublicConsumers();
   }
   return result;
 }
@@ -76,6 +83,8 @@ export async function placeStudentInClassAction(
     revalidatePath("/workspace/students");
     revalidatePath(`/workspace/students/${result.data.studentId}`);
     revalidatePath("/workspace");
+    revalidatePath("/workspace/academic");
+    revalidateStudentPublicConsumers();
   }
   return result;
 }
@@ -101,6 +110,7 @@ export async function archiveStudentAction(
     revalidatePath("/workspace/students");
     revalidatePath(`/workspace/students/${result.data.studentId}`);
     revalidatePath("/workspace");
+    revalidateStudentPublicConsumers();
   }
   return result;
 }
@@ -113,6 +123,7 @@ export async function archiveStudentsBulkAction(
   if (result.success) {
     revalidatePath("/workspace/students");
     revalidatePath("/workspace");
+    revalidateStudentPublicConsumers();
   }
   return result;
 }
@@ -126,6 +137,7 @@ export async function restoreStudentAction(
     revalidatePath("/workspace/students");
     revalidatePath(`/workspace/students/${result.data.studentId}`);
     revalidatePath("/workspace");
+    revalidateStudentPublicConsumers();
   }
   return result;
 }
@@ -138,6 +150,7 @@ export async function restoreStudentsBulkAction(
   if (result.success) {
     revalidatePath("/workspace/students");
     revalidatePath("/workspace");
+    revalidateStudentPublicConsumers();
   }
   return result;
 }

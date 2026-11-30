@@ -16,10 +16,13 @@ export {
 } from "./constants/portal-content";
 
 export {
+  deriveEducationLevelsLabel,
+  extractUpcomingAgendas,
   filterAndMapPublicGalleryItems,
   filterAndMapPublicNewsItems,
   getPublicArticleDetail,
   getPublicPortalData,
+  mapPublicActiveClasses,
   PublicDataTimeoutError,
 } from "./services/public-portal-service";
 
@@ -47,6 +50,8 @@ export type {
   ArticleContent,
   GalleryAlbumContent,
   GalleryPhoto,
+  PublicActiveClassDTO,
+  PublicAgendaItemDTO,
   PublicContent,
   PublicCoordinatorContactDTO,
   PublicGalleryItemDTO,
@@ -73,6 +78,7 @@ export { EnhancedPhotoLightbox } from "./components/enhanced-photo-lightbox";
 export { GalleryAlbumGrid } from "./components/gallery-album-grid";
 export { PrivacyPolicyModal } from "./components/privacy-policy-modal";
 export { ProgramDetailAccordion } from "./components/program-detail-accordion";
+export { RevealOnScroll } from "./components/reveal-on-scroll";
 export { VolunteerGrid } from "./components/volunteer-grid";
 export {
   KontakActionCenter,

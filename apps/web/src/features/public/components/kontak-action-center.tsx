@@ -23,7 +23,7 @@ interface TabItem {
 
 const TABS: readonly TabItem[] = [
   { id: "info", label: "Info & Lokasi", iconKey: "info" },
-  { id: "siswa", label: "Daftar Siswa", iconKey: "daftarSiswa" },
+  { id: "siswa", label: "Daftar Peserta", iconKey: "daftarSiswa" },
   { id: "relawan", label: "Jadi Relawan", iconKey: "relawan" },
   { id: "donasi", label: "Dukungan Donasi", iconKey: "donasi" },
 ] as const;

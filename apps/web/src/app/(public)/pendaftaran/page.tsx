@@ -25,10 +25,10 @@ export default function PublicRegistrationPage() {
               Mari belajar dan tumbuh bersama.
             </h1>
             <p className="type-body-sm text-secondary-foreground leading-relaxed">
-              Rumah belajar yang terbuka bagi semua anak jenjang TK hingga SMP
-              Kelas 8 di wilayah Kalirejo, Lawang, dan sekitarnya. Jika koneksi
-              internet sedang terputus, formulir Anda tetap dapat diisi dan akan
-              disimpan ke antrean lokal untuk dikirim saat kembali daring.
+              Rumah belajar yang terbuka bagi semua anak di wilayah Kalirejo,
+              Lawang, dan sekitarnya tanpa pungutan biaya. Jika koneksi internet
+              sedang terputus, formulir Anda tetap dapat diisi dan akan disimpan
+              ke antrean lokal untuk dikirim saat kembali daring.
             </p>
           </div>
 

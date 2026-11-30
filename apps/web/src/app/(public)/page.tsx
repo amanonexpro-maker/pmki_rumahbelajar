@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   title:
     "Rumah Belajar Griya Asih Lawang — Ayo Belajar dan Tumbuh Bersama | PMKI",
   description:
-    `Rumah belajar yang terbuka bagi semua di Lawang, Kabupaten Malang. Bimbingan belajar Matematika, Bahasa Inggris, Pendidikan Karakter, dan Literasi Membaca 1 Jam setiap Sabtu pukul ${HOURS.window} bersama 13 pengajar relawan.`,
+    `Rumah belajar yang terbuka bagi semua di Lawang, Kabupaten Malang. Bimbingan belajar Matematika, Bahasa Inggris, Pendidikan Karakter, dan Literasi Membaca 1 Jam setiap Sabtu pukul ${HOURS.window} bersama pengajar relawan.`,
   openGraph: {
     title: "Rumah Belajar Griya Asih Lawang — Platform Pelayanan Terpadu PMKI",
     description:

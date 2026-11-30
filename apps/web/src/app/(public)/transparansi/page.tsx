@@ -32,12 +32,12 @@ export default function PublicTransparencyPage() {
         {/* Editorial Header */}
         <section
           aria-labelledby="transparansi-headline"
-          className="bg-background border-b border-border-subtle py-10 sm:py-14"
+          className="bg-background border-b border-border-subtle py-8 sm:py-12"
         >
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-pill bg-primary-soft border border-primary/15 px-3.5 py-1 text-xs font-semibold text-primary">
-              <span>Akuntabilitas Publik</span>
-            </div>
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-2">
+            <p className="type-eyebrow text-primary uppercase tracking-wider">
+              Akuntabilitas Publik
+            </p>
             <h1
               id="transparansi-headline"
               className="font-display text-3xl sm:text-4xl font-bold text-foreground tracking-tight"
@@ -54,7 +54,7 @@ export default function PublicTransparencyPage() {
         {/* Approved Periods List */}
         <section
           aria-label="Daftar laporan keuangan publik"
-          className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10"
+          className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10"
         >
           <Suspense fallback={<TransparencyLoadingFallback />}>
             <TransparencyPeriodsContent />

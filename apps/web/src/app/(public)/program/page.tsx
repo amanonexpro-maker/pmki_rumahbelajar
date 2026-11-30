@@ -101,7 +101,7 @@ export default async function PublicProgramPage() {
         <section
           id="filosofi"
           aria-labelledby="program-header-headline"
-          className="relative overflow-hidden bg-background border-b border-border-subtle py-10 sm:py-14 lg:py-16"
+          className="relative overflow-hidden bg-background border-b border-border-subtle py-8 sm:py-12"
         >
           <div
             aria-hidden="true"
@@ -109,18 +109,10 @@ export default async function PublicProgramPage() {
           />
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-              <div className="lg:col-span-7 space-y-4 text-left">
-                <div className="animate-editorial-in inline-flex flex-wrap items-center gap-2 rounded-pill bg-primary-soft border border-primary/15 px-3.5 py-1 text-xs font-semibold text-primary">
-                  <span>Kurikulum &amp; Program Belajar</span>
-                  {data.activeAcademicYearName && (
-                    <>
-                      <span aria-hidden="true" className="opacity-40">
-                        •
-                      </span>
-                      <span>Tahun Ajaran {data.activeAcademicYearName}</span>
-                    </>
-                  )}
-                </div>
+              <div className="lg:col-span-7 space-y-2 text-left">
+                <p className="animate-editorial-in type-eyebrow text-primary uppercase tracking-wider">
+                  Kurikulum &amp; Program Belajar
+                </p>
                 <h1
                   id="program-header-headline"
                   className="animate-editorial-in animate-delay-60 font-display text-3xl sm:text-4xl lg:text-[2.85rem] font-bold text-foreground tracking-tight leading-[1.1]"

@@ -1,46 +1,212 @@
 "use client";
 
 import * as React from "react";
-import { Eye, History, Lock } from "lucide-react";
+import { History, Lock } from "lucide-react";
 import { EmptyState, GenericFilterSelect } from "@/components/compositions";
 import {
   DataTable,
-  DecisionHistory,
   MobileCardList,
   PageHeader,
   SearchToolbar,
-  SummaryStrip,
   type DataTableColumn,
 } from "@/components/patterns";
-import {
-  Badge,
-  Button,
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Icon,
-} from "@/components/ui";
+import { Badge, Button, Icon } from "@/components/ui";
 import { useUrlQueryParams } from "@/hooks/use-url-query-params";
-import { formatDateID } from "@/utils/date-formatter";
-import {
-  AUDIT_ENTITY_META,
-  getAuditEntityLabel,
-} from "@/lib/status";
+import { AUDIT_ENTITY_META, getAuditEntityLabel } from "@/lib/status";
+import { formatDateTimeID } from "@/utils/date-formatter";
 import {
   AUDIT_ACTION_LABELS,
   type AuditLogItemDTO,
   type AuditLogListResultDTO,
+  type AuditSortBy,
+  type AuditSortDir,
 } from "../types/audit-types";
+import { AuditDetailDialog } from "./audit-detail-dialog";
 
 export interface AuditWorkspaceClientProps {
   listResult: AuditLogListResultDTO;
   initialSearch: string;
   initialAction: string;
   initialEntityType: string;
+  initialSortBy: AuditSortBy;
+  initialSortDir: AuditSortDir;
+}
+
+const ACTION_FILTER_OPTIONS = [
+  { value: "ALL", label: "Semua peristiwa" },
+  ...Object.entries(AUDIT_ACTION_LABELS).map(([code, label]) => ({
+    value: code,
+    label,
+  })),
+];
+
+const ENTITY_FILTER_OPTIONS = [
+  { value: "ALL", label: "Semua entitas" },
+  ...Object.entries(AUDIT_ENTITY_META).map(([code, meta]) => ({
+    value: code,
+    label: meta.label,
+  })),
+];
+
+function buildAuditColumns(
+  onSelectLog: (log: AuditLogItemDTO) => void
+): DataTableColumn<AuditLogItemDTO>[] {
+  return [
+    {
+      id: "timestamp",
+      header: "Waktu",
+      sortable: true,
+      sortKey: "createdAt",
+      cell: (row) => (
+        <div className="space-y-0.5 whitespace-nowrap">
+          <p className="text-xs text-secondary-foreground tabular-nums">
+            {formatDateTimeID(row.createdAt)}
+          </p>
+          {row.syncedAt && (
+            <p className="text-[11px] text-muted-foreground">Sinkron offline</p>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "event",
+      header: "Peristiwa",
+      sortable: true,
+      sortKey: "action",
+      cell: (row) => (
+        <div className="space-y-0.5 max-w-2xl">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectLog(row);
+            }}
+            aria-label={`Lihat riwayat audit ${row.actionLabel}`}
+            className="text-left text-sm font-medium text-foreground hover:text-primary transition-colors focus-ring rounded-xs cursor-pointer"
+          >
+            {row.actionLabel}
+          </button>
+          <p className="text-xs text-secondary-foreground leading-relaxed line-clamp-2">
+            {row.description}
+          </p>
+        </div>
+      ),
+    },
+    {
+      id: "entity",
+      header: "Entitas",
+      sortable: true,
+      sortKey: "entityType",
+      cell: (row) => (
+        <span className="text-xs font-medium text-foreground whitespace-nowrap">
+          {getAuditEntityLabel(row.entityType)}
+        </span>
+      ),
+    },
+    {
+      id: "actor",
+      header: "Pelaku",
+      sortable: true,
+      sortKey: "actor",
+      cell: (row) => (
+        <span className="text-xs text-foreground whitespace-nowrap">
+          {row.actorName}
+        </span>
+      ),
+    },
+  ];
+}
+
+function renderAuditMobileRow(
+  row: AuditLogItemDTO,
+  onSelectLog: (log: AuditLogItemDTO) => void
+) {
+  return (
+    <MobileCardList
+      title={
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectLog(row);
+          }}
+          aria-label={`Lihat riwayat audit ${row.actionLabel}`}
+          className="text-left text-sm font-semibold text-foreground hover:text-primary transition-colors focus-ring rounded-xs cursor-pointer min-w-0"
+        >
+          {row.actionLabel}
+        </button>
+      }
+      badge={
+        <span className="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap shrink-0">
+          {formatDateTimeID(row.createdAt)}
+        </span>
+      }
+      primaryMeta={
+        <p className="text-xs text-secondary-foreground">
+          <strong className="font-medium text-foreground">
+            {row.actorName}
+          </strong>{" "}
+          · {getAuditEntityLabel(row.entityType)}
+          {row.syncedAt ? " · Sinkron offline" : ""}
+        </p>
+      }
+      secondaryMeta={
+        <p className="text-xs text-foreground leading-relaxed line-clamp-2">
+          {row.description}
+        </p>
+      }
+    />
+  );
+}
+
+function AuditMobileFilters({
+  action,
+  entityType,
+  onActionChange,
+  onEntityChange,
+}: {
+  action: string;
+  entityType: string;
+  onActionChange: (value: string) => void;
+  onEntityChange: (value: string) => void;
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <label
+          htmlFor="audit-mobile-action"
+          className="block text-xs font-medium text-foreground"
+        >
+          Jenis peristiwa
+        </label>
+        <GenericFilterSelect
+          id="audit-mobile-action"
+          label="Filter jenis peristiwa audit"
+          value={action}
+          onChange={onActionChange}
+          options={ACTION_FILTER_OPTIONS}
+          className="w-full"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <label
+          htmlFor="audit-mobile-entity"
+          className="block text-xs font-medium text-foreground"
+        >
+          Jenis entitas
+        </label>
+        <GenericFilterSelect
+          id="audit-mobile-entity"
+          label="Filter jenis entitas"
+          value={entityType}
+          onChange={onEntityChange}
+          options={ENTITY_FILTER_OPTIONS}
+          className="w-full"
+        />
+      </div>
+    </div>
+  );
 }
 
 export function AuditWorkspaceClient({
@@ -48,6 +214,8 @@ export function AuditWorkspaceClient({
   initialSearch,
   initialAction,
   initialEntityType,
+  initialSortBy,
+  initialSortDir,
 }: AuditWorkspaceClientProps) {
   const { updateQuery: updateUrl, pathname, router } = useUrlQueryParams();
 
@@ -64,164 +232,109 @@ export function AuditWorkspaceClient({
     return () => window.clearTimeout(t);
   }, [initialSearch, searchInput, updateUrl]);
 
-  const columns: DataTableColumn<AuditLogItemDTO>[] = [
-    {
-      id: "timestamp",
-      header: "Waktu tercatat",
-      cell: (row) => (
-        <div className="space-y-0.5 text-xs font-mono">
-          <p className="text-foreground">
-            {new Date(row.createdAt).toLocaleString("id-ID", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </p>
-          {row.syncedAt && (
-            <p className="text-[11px] text-muted-foreground">
-              Sinkron offline
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "actor",
-      header: "Pelaku",
-      cell: (row) => (
-        <div className="space-y-0.5 text-xs">
-          <p className="font-semibold text-foreground">{row.actorName}</p>
-          {row.actorId && (
-            <p className="font-mono text-[11px] text-muted-foreground">
-              {row.actorId.slice(0, 8)}...
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "action",
-      header: "Peristiwa",
-      cell: (row) => (
-        <div className="space-y-1">
-          <Badge variant="neutral" size="sm">
-            {row.actionLabel}
-          </Badge>
-          <p className="text-xs text-foreground leading-relaxed">
-            {row.description}
-          </p>
-        </div>
-      ),
-    },
-    {
-      id: "entity",
-      header: "Entitas & ID",
-      cell: (row) => (
-        <div className="space-y-0.5 text-xs font-mono">
-          <p className="text-secondary-foreground">{row.entityType}</p>
-          <p className="text-muted-foreground">{row.entityId.slice(0, 13)}</p>
-        </div>
-      ),
-    },
-    {
-      id: "detail",
-      header: "Detail",
-      align: "right",
-      cell: (row) => (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => setSelectedLog(row)}
-          aria-label={`Buka riwayat audit ${row.actionLabel}`}
-          leftIcon={<Icon icon={Eye} size="xs" />}
-        >
-          Riwayat Audit
-        </Button>
-      ),
-    },
-  ];
+  const activeFilterCount =
+    (initialAction !== "ALL" ? 1 : 0) + (initialEntityType !== "ALL" ? 1 : 0);
+
+  const rangeStart =
+    listResult.totalCount === 0
+      ? 0
+      : (listResult.page - 1) * listResult.pageSize + 1;
+  const rangeEnd = Math.min(
+    listResult.page * listResult.pageSize,
+    listResult.totalCount
+  );
+
+  const handleSortChange = (nextKey: string) => {
+    const isSameCol = nextKey === initialSortBy;
+    const nextDir: AuditSortDir = isSameCol
+      ? initialSortDir === "desc"
+        ? "asc"
+        : "desc"
+      : nextKey === "createdAt"
+        ? "desc"
+        : "asc";
+
+    const isDefault = nextKey === "createdAt" && nextDir === "desc";
+    updateUrl({
+      sortBy: isDefault ? null : nextKey,
+      sortDir: isDefault ? null : nextDir,
+      page: "1",
+    });
+  };
+
+  const handleActionChange = (value: string) =>
+    updateUrl({ action: value === "ALL" ? null : value, page: "1" });
+
+  const handleEntityChange = (value: string) =>
+    updateUrl({ entityType: value === "ALL" ? null : value, page: "1" });
+
+  const columns = React.useMemo(() => buildAuditColumns(setSelectedLog), []);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Jejak Audit"
-        description="Catatan peristiwa sistem yang bersifat baca-saja (read-only) dan tidak dapat diubah maupun dihapus oleh peran manapun."
+        badge={
+          <Badge
+            variant="neutral"
+            size="sm"
+            icon={<Icon icon={Lock} size="xs" aria-hidden="true" />}
+          >
+            Permanen · Baca-saja
+          </Badge>
+        }
+        description="Catatan permanen atas setiap peristiwa dan perubahan penting di sistem."
       />
-
-      <SummaryStrip
-        items={[
-          {
-            id: "total-logs",
-            label: "Total catatan terfilter",
-            value: `${listResult.totalCount} peristiwa`,
-          },
-          {
-            id: "immutability",
-            label: "Integritas penyimpanan",
-            value: "Append-only (Trigger PG17)",
-          },
-          {
-            id: "access-mode",
-            label: "Mode akses",
-            value: "Baca-saja (Online Tier C)",
-          },
-        ]}
-        ariaLabel="Ringkasan jejak audit"
-        bordered
-      />
-
-      <div className="rounded-control border border-border bg-surface-subtle/60 px-4 py-3 text-xs text-secondary-foreground flex items-center gap-2.5">
-        <Icon icon={Lock} size="sm" className="text-primary shrink-0" />
-        <span>
-          Seluruh entri jejak audit dilindungi oleh pemicu basis data
-          PostgreSQL. Tidak ada pengguna—termasuk Administrator Platform—yang
-          dapat mengubah atau menghapus riwayat audit.
-        </span>
-      </div>
 
       <SearchToolbar
         searchValue={searchInput}
         onSearchChange={setSearchInput}
-        searchPlaceholder="Cari deskripsi atau ID entitas..."
-        filterCount={
-          (initialAction !== "ALL" ? 1 : 0) +
-          (initialEntityType !== "ALL" ? 1 : 0)
-        }
+        searchPlaceholder="Cari peristiwa, deskripsi, atau ID..."
+        filterCount={activeFilterCount}
         onResetAll={() => {
           setSearchInput("");
           router.push(pathname);
         }}
+        resultSummary={
+          listResult.totalCount > 0 ? (
+            <span>
+              Menampilkan{" "}
+              <strong className="font-semibold text-foreground tabular-nums">
+                {rangeStart}–{rangeEnd}
+              </strong>{" "}
+              dari{" "}
+              <strong className="font-semibold text-foreground tabular-nums">
+                {listResult.totalCount}
+              </strong>{" "}
+              peristiwa
+            </span>
+          ) : (
+            <span>0 peristiwa ditemukan</span>
+          )
+        }
         desktopFilters={
           <>
             <GenericFilterSelect
               label="Filter jenis peristiwa audit"
               value={initialAction}
-              onChange={(value) => updateUrl({ action: value, page: "1" })}
-              options={[
-                { value: "ALL", label: "Semua peristiwa" },
-                ...Object.entries(AUDIT_ACTION_LABELS).map(([code, label]) => ({
-                  value: code,
-                  label,
-                })),
-              ]}
+              onChange={handleActionChange}
+              options={ACTION_FILTER_OPTIONS}
             />
-
             <GenericFilterSelect
               label="Filter jenis entitas"
               value={initialEntityType}
-              onChange={(value) => updateUrl({ entityType: value, page: "1" })}
-              options={[
-                { value: "ALL", label: "Semua entitas" },
-                ...Object.entries(AUDIT_ENTITY_META).map(([code, meta]) => ({
-                  value: code,
-                  label: meta.label,
-                })),
-              ]}
+              onChange={handleEntityChange}
+              options={ENTITY_FILTER_OPTIONS}
             />
           </>
+        }
+        mobileFilterContent={
+          <AuditMobileFilters
+            action={initialAction}
+            entityType={initialEntityType}
+            onActionChange={handleActionChange}
+            onEntityChange={handleEntityChange}
+          />
         }
       />
 
@@ -229,68 +342,28 @@ export function AuditWorkspaceClient({
         columns={columns}
         data={listResult.items}
         getRowKey={(row) => row.id}
+        sortKey={initialSortBy}
+        sortDirection={initialSortDir}
+        onSortChange={handleSortChange}
+        onRowClick={setSelectedLog}
         caption="Tabel jejak audit sistem PMKI"
-        renderMobileRow={(row) => (
-          <MobileCardList
-            title={
-              <span className="text-sm font-semibold text-foreground">
-                {getAuditEntityLabel(row.entityType)} ·{" "}
-                <span className="font-mono text-xs text-muted-foreground">
-                  {row.entityId ? row.entityId.slice(0, 8) : ""}
-                </span>
-              </span>
-            }
-            badge={
-              <span className="text-[11px] font-mono text-muted-foreground">
-                {formatDateID(row.createdAt, {
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric",
-                })}
-              </span>
-            }
-            primaryMeta={
-              <div className="space-y-1">
-                <div>
-                  <Badge variant="neutral" size="sm">
-                    {row.actionLabel}
-                  </Badge>
-                </div>
-                <p className="text-xs text-secondary-foreground">
-                  Oleh: <strong className="text-foreground">{row.actorName}</strong>
-                </p>
-              </div>
-            }
-            secondaryMeta={
-              <p className="text-xs text-foreground leading-relaxed">
-                {row.description}
-              </p>
-            }
-            action={
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="min-h-10 text-xs text-secondary-foreground hover:text-foreground"
-                onClick={() => setSelectedLog(row)}
-              >
-                Riwayat Audit →
-              </Button>
-            }
-          />
-        )}
+        renderMobileRow={(row) => renderAuditMobileRow(row, setSelectedLog)}
         emptyState={
           <EmptyState
             icon={History}
             title="Belum ada catatan jejak audit."
-            description="Peristiwa operasional dan perubahan tata kelola akan tercatat secara otomatis di halaman ini."
+            description={
+              activeFilterCount > 0 || initialSearch.trim().length > 0
+                ? "Tidak ada peristiwa yang sesuai dengan filter atau pencarian saat ini. Atur ulang filter untuk melihat semua catatan."
+                : "Peristiwa operasional dan perubahan tata kelola akan tercatat secara otomatis di halaman ini."
+            }
           />
         }
       />
 
       {listResult.totalPages > 1 && (
         <div className="flex items-center justify-between gap-3 pt-2 text-xs text-secondary-foreground">
-          <span>
+          <span className="tabular-nums">
             Halaman {listResult.page} dari {listResult.totalPages}
           </span>
           <div className="flex items-center gap-2">
@@ -299,9 +372,7 @@ export function AuditWorkspaceClient({
               variant="secondary"
               size="sm"
               disabled={listResult.page <= 1}
-              onClick={() =>
-                updateUrl({ page: String(listResult.page - 1) })
-              }
+              onClick={() => updateUrl({ page: String(listResult.page - 1) })}
             >
               Sebelumnya
             </Button>
@@ -310,9 +381,7 @@ export function AuditWorkspaceClient({
               variant="secondary"
               size="sm"
               disabled={listResult.page >= listResult.totalPages}
-              onClick={() =>
-                updateUrl({ page: String(listResult.page + 1) })
-              }
+              onClick={() => updateUrl({ page: String(listResult.page + 1) })}
             >
               Berikutnya
             </Button>
@@ -320,90 +389,10 @@ export function AuditWorkspaceClient({
         </div>
       )}
 
-      {/* Dialog: Riwayat Audit (Detail view) */}
-      <Dialog
-        open={Boolean(selectedLog)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedLog(null);
-        }}
-      >
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Riwayat Audit</DialogTitle>
-            <DialogDescription>
-              Rincian catatan jejak audit permanen untuk peristiwa{" "}
-              <strong className="text-foreground">
-                {selectedLog?.actionLabel}
-              </strong>
-              .
-            </DialogDescription>
-          </DialogHeader>
-          {selectedLog && (
-            <DialogBody className="space-y-4">
-              <DecisionHistory
-                entries={[
-                  {
-                    id: selectedLog.id,
-                    stageLabel: selectedLog.actionLabel,
-                    decisionLabel: selectedLog.entityType,
-                    decisionTone: "info",
-                    actorName: selectedLog.actorName,
-                    timestamp: new Date(selectedLog.createdAt).toLocaleString(
-                      "id-ID"
-                    ),
-                    comment: selectedLog.description,
-                  },
-                ]}
-              />
-
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-control border border-border bg-surface-subtle/50 p-3.5 text-xs">
-                <div>
-                  <dt className="text-muted-foreground">ID catatan audit</dt>
-                  <dd className="font-mono text-foreground mt-0.5 break-all">
-                    {selectedLog.id}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">ID entitas</dt>
-                  <dd className="font-mono text-foreground mt-0.5 break-all">
-                    {selectedLog.entityId}
-                  </dd>
-                </div>
-                {selectedLog.originalTimestamp && (
-                  <div>
-                    <dt className="text-muted-foreground">Waktu asal aksi</dt>
-                    <dd className="font-mono text-foreground mt-0.5">
-                      {new Date(selectedLog.originalTimestamp).toLocaleString(
-                        "id-ID"
-                      )}
-                    </dd>
-                  </div>
-                )}
-                {selectedLog.syncedAt && (
-                  <div>
-                    <dt className="text-muted-foreground">
-                      Waktu sinkronisasi
-                    </dt>
-                    <dd className="font-mono text-foreground mt-0.5">
-                      {new Date(selectedLog.syncedAt).toLocaleString("id-ID")}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            </DialogBody>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setSelectedLog(null)}
-            >
-              Tutup
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <AuditDetailDialog
+        log={selectedLog}
+        onClose={() => setSelectedLog(null)}
+      />
     </div>
   );
 }
-

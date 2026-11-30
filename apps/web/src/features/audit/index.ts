@@ -18,10 +18,16 @@ export {
 
 export {
   AUDIT_ACTION_LABELS,
+  formatAuditMetadataEntries,
   getAuditActionLabel,
+  parseAuditSortBy,
+  parseAuditSortDir,
   type AuditLogFilterParams,
   type AuditLogItemDTO,
   type AuditLogListResultDTO,
+  type AuditMetadataEntry,
+  type AuditSortBy,
+  type AuditSortDir,
 } from "./types/audit-types";
 
 export { AuditWorkspaceClient } from "./components/audit-workspace-client";

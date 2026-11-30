@@ -1,4 +1,4 @@
-import { getUserNamesByIds } from "@/features/identity";
+import { getUserNamesByIds, listAllIdentityUsers } from "@/features/identity";
 import type { SessionUser } from "@/server/auth/session";
 import { ok, type ActionResult } from "@/server/contracts/result";
 import {
@@ -69,19 +69,41 @@ export async function listAuditLogsForWorkspace(
   const authz = authorizeReadAuditLogs(user);
   if (!authz.success) return authz;
 
-  const rows = await findAuditLogsFiltered({
-    search: filters.search,
-    action: filters.action,
-    entityType: filters.entityType,
-    actorId: filters.actorId,
-  });
+  const sortBy = filters.sortBy ?? "createdAt";
+  const sortDir = filters.sortDir ?? "desc";
 
-  const actorIds = rows
-    .map((r) => r.actorId ?? "")
-    .filter((id) => id.length > 0);
-  const actorNameMap = await getUserNamesByIds(actorIds);
+  let actorOrderIds: string[] | undefined;
+  if (sortBy === "actor") {
+    const allUsers = await listAllIdentityUsers();
+    actorOrderIds = [...allUsers]
+      .sort((a, b) => a.name.localeCompare(b.name, "id"))
+      .map((u) => u.id);
+  }
 
-  const allItems: AuditLogItemDTO[] = rows.map((row) => ({
+  const { rows, totalCount, page, pageSize, totalPages } =
+    await findAuditLogsFiltered({
+      search: filters.search,
+      action: filters.action,
+      entityType: filters.entityType,
+      actorId: filters.actorId,
+      sortBy,
+      sortDir,
+      actorOrderIds,
+      page: filters.page,
+      pageSize: filters.pageSize,
+    });
+
+  const actorIds = Array.from(
+    new Set(
+      rows.map((r) => r.actorId ?? "").filter((id) => id.length > 0)
+    )
+  );
+  const actorNameMap =
+    actorIds.length > 0
+      ? await getUserNamesByIds(actorIds)
+      : new Map<string, string>();
+
+  const items: AuditLogItemDTO[] = rows.map((row) => ({
     id: row.id,
     organizationId: row.organizationId,
     serviceUnitId: row.serviceUnitId,
@@ -102,14 +124,8 @@ export async function listAuditLogsForWorkspace(
     createdAt: row.createdAt.toISOString(),
   }));
 
-  const pageSize = Math.max(1, Math.min(50, filters.pageSize ?? 20));
-  const totalCount = allItems.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const page = Math.max(1, Math.min(totalPages, filters.page ?? 1));
-  const startIdx = (page - 1) * pageSize;
-
   return ok({
-    items: allItems.slice(startIdx, startIdx + pageSize),
+    items,
     totalCount,
     page,
     pageSize,

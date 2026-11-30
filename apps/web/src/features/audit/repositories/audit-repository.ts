@@ -1,6 +1,7 @@
-import { and, desc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { auditLogs } from "@/db/schema";
+import type { AuditSortBy, AuditSortDir } from "../types/audit-types";
 
 export interface CreateAuditLogInput {
   organizationId?: string | null;
@@ -61,6 +62,11 @@ export async function findAuditLogsFiltered(params: {
   action?: string;
   entityType?: string;
   actorId?: string;
+  sortBy?: AuditSortBy;
+  sortDir?: AuditSortDir;
+  actorOrderIds?: string[];
+  page?: number;
+  pageSize?: number;
 }) {
   const conditions = [];
 
@@ -85,10 +91,79 @@ export async function findAuditLogsFiltered(params: {
     if (searchCond) conditions.push(searchCond);
   }
 
-  return db
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const pageSize = Math.max(1, Math.min(50, params.pageSize ?? 20));
+
+  const [countRow] = await db
+    .select({ total: count() })
+    .from(auditLogs)
+    .where(whereClause);
+
+  const totalCount = Number(countRow?.total ?? 0);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const page = Math.max(1, Math.min(totalPages, params.page ?? 1));
+
+  if (totalCount === 0) {
+    return {
+      rows: [],
+      totalCount: 0,
+      page: 1,
+      pageSize,
+      totalPages: 1,
+    };
+  }
+
+  const sortBy = params.sortBy ?? "createdAt";
+  const isAsc = params.sortDir === "asc";
+
+  let orderByClauses;
+  if (sortBy === "action") {
+    orderByClauses = [
+      isAsc ? asc(auditLogs.action) : desc(auditLogs.action),
+      desc(auditLogs.createdAt),
+    ];
+  } else if (sortBy === "entityType") {
+    orderByClauses = [
+      isAsc ? asc(auditLogs.entityType) : desc(auditLogs.entityType),
+      desc(auditLogs.createdAt),
+    ];
+  } else if (
+    sortBy === "actor" &&
+    params.actorOrderIds &&
+    params.actorOrderIds.length > 0
+  ) {
+    const cases = params.actorOrderIds.map(
+      (id, idx) => sql`WHEN ${auditLogs.actorId} = ${id} THEN ${idx}`
+    );
+    const actorRank = sql`CASE ${sql.join(cases, sql` `)} ELSE ${params.actorOrderIds.length} END`;
+    orderByClauses = [
+      isAsc ? asc(actorRank) : desc(actorRank),
+      desc(auditLogs.createdAt),
+    ];
+  } else if (sortBy === "actor") {
+    orderByClauses = [
+      isAsc ? asc(auditLogs.actorId) : desc(auditLogs.actorId),
+      desc(auditLogs.createdAt),
+    ];
+  } else {
+    orderByClauses = [
+      isAsc ? asc(auditLogs.createdAt) : desc(auditLogs.createdAt),
+    ];
+  }
+
+  const rows = await db
     .select()
     .from(auditLogs)
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(auditLogs.createdAt))
-    .limit(200);
+    .where(whereClause)
+    .orderBy(...orderByClauses)
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+
+  return {
+    rows,
+    totalCount,
+    page,
+    pageSize,
+    totalPages,
+  };
 }

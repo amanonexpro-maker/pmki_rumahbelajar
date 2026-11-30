@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import {
   AuditWorkspaceClient,
   listAuditLogsForWorkspace,
+  parseAuditSortBy,
+  parseAuditSortDir,
 } from "@/features/audit";
 import { requireSession } from "@/server/auth/session";
 
@@ -10,7 +12,7 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Jejak Audit | PMKI",
   description:
-    "Jejak audit sistem Platform Pelayanan Terpadu PMKI yang bersifat baca-saja dan permanen.",
+    "Catatan permanen dan baca-saja atas setiap peristiwa penting di Platform Pelayanan Terpadu PMKI.",
 };
 
 interface AuditPageProps {
@@ -18,6 +20,8 @@ interface AuditPageProps {
     search?: string;
     action?: string;
     entityType?: string;
+    sortBy?: string;
+    sortDir?: string;
     page?: string;
   }>;
 }
@@ -33,6 +37,8 @@ export default async function WorkspaceAuditPage({
   const search = resolvedParams.search ?? "";
   const action = resolvedParams.action ?? "ALL";
   const entityType = resolvedParams.entityType ?? "ALL";
+  const sortBy = parseAuditSortBy(resolvedParams.sortBy);
+  const sortDir = parseAuditSortDir(resolvedParams.sortDir);
   const parsedPage = Number.parseInt(resolvedParams.page ?? "1", 10);
   const page = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
@@ -40,6 +46,8 @@ export default async function WorkspaceAuditPage({
     search,
     action,
     entityType,
+    sortBy,
+    sortDir,
     page,
     pageSize: 20,
   });
@@ -62,6 +70,8 @@ export default async function WorkspaceAuditPage({
       initialSearch={search}
       initialAction={action}
       initialEntityType={entityType}
+      initialSortBy={sortBy}
+      initialSortDir={sortDir}
     />
   );
 }

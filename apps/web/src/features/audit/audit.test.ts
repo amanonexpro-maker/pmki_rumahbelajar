@@ -6,7 +6,13 @@ import {
   authorizeReadAuditLogs,
   canReadAuditLogs,
 } from "./permissions/audit-policy";
-import { AUDIT_ACTION_LABELS, getAuditActionLabel } from "./types/audit-types";
+import {
+  AUDIT_ACTION_LABELS,
+  formatAuditMetadataEntries,
+  getAuditActionLabel,
+  parseAuditSortBy,
+  parseAuditSortDir,
+} from "./types/audit-types";
 
 const ORG_ID = "01950000-0000-7000-8000-000000000001";
 const UNIT_ID = "01950000-0000-7000-8000-000000000010";
@@ -59,6 +65,44 @@ describe("Audit Domain — Canonical Labels, Read-Only Policy, Code Immutability
     expect(getAuditActionLabel("UnknownCustomEvent")).toBe(
       "UnknownCustomEvent"
     );
+  });
+
+  it("defaults column sorting to createdAt desc and validates sort params", () => {
+    expect(parseAuditSortBy(undefined)).toBe("createdAt");
+    expect(parseAuditSortBy("invalid")).toBe("createdAt");
+    expect(parseAuditSortBy("action")).toBe("action");
+    expect(parseAuditSortBy("entityType")).toBe("entityType");
+    expect(parseAuditSortBy("actor")).toBe("actor");
+
+    expect(parseAuditSortDir(undefined)).toBe("desc");
+    expect(parseAuditSortDir("invalid")).toBe("desc");
+    expect(parseAuditSortDir("desc")).toBe("desc");
+    expect(parseAuditSortDir("asc")).toBe("asc");
+  });
+
+  it("formats audit metadata into human-readable Indonesian entries", () => {
+    const entries = formatAuditMetadataEntries({
+      previousStatus: "DRAFT",
+      newStatus: "APPROVED",
+      active: true,
+      confidential: false,
+      roleCodes: ["TEACHER", "REVIEWER"],
+      reason: "",
+      emptyField: null,
+      customNoteCount: 3,
+    });
+
+    expect(entries).toEqual([
+      { key: "previousStatus", label: "Status sebelumnya", value: "DRAFT" },
+      { key: "newStatus", label: "Status baru", value: "APPROVED" },
+      { key: "active", label: "Status aktif", value: "Ya" },
+      { key: "confidential", label: "Bersifat rahasia", value: "Tidak" },
+      { key: "roleCodes", label: "Daftar peran", value: "TEACHER, REVIEWER" },
+      { key: "customNoteCount", label: "Custom note count", value: "3" },
+    ]);
+
+    expect(formatAuditMetadataEntries(null)).toEqual([]);
+    expect(formatAuditMetadataEntries({})).toEqual([]);
   });
 
   it("enforces read-only audit.read permission", () => {

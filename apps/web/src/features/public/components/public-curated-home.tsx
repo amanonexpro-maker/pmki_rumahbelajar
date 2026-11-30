@@ -183,9 +183,9 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
         />
 
         <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
-          {/* Editorial Header — Bersih, Lega, Berwibawa */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end text-left">
-            <div className="lg:col-span-7 space-y-3.5">
+          {/* Editorial Header — Hangat, Menggugah, Tanpa CTA Agresif */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end text-left">
+            <div className="lg:col-span-6 space-y-3.5">
               <p className="animate-editorial-in inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary">
                 <span
                   aria-hidden="true"
@@ -201,7 +201,7 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
 
               <h1
                 id="home-hero-headline"
-                className="animate-editorial-in animate-delay-60 font-display text-4xl sm:text-5xl lg:text-[3.65rem] font-bold text-foreground leading-[1.05] tracking-tight"
+                className="animate-editorial-in animate-delay-60 font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-bold text-foreground leading-[1.05] tracking-tight"
               >
                 {heroHasSplitPhrase ? (
                   <>
@@ -212,37 +212,43 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
                   data.heroHeadline
                 )}
               </h1>
+
+              <p className="animate-editorial-in animate-delay-120 text-xs sm:text-sm text-muted-foreground leading-relaxed pt-1">
+                Melayani sejak Juli 2025 • Terbuka untuk jenjang{" "}
+                {data.metrics.educationLevelsValue} • RAAL Griya Asih Lawang
+              </p>
             </div>
 
-            <div className="lg:col-span-5 space-y-4 lg:pb-1">
-              <p className="animate-editorial-in animate-delay-120 text-sm sm:text-base text-secondary-foreground leading-relaxed">
-                <strong className="font-semibold text-foreground">
-                  {data.heroSubheadline}
-                </strong>{" "}
-                Bimbingan belajar gratis yang mendampingi anak-anak melalui
-                Matematika, Bahasa Inggris, Literasi Membaca, dan Pendidikan
-                Karakter dengan penuh kasih setiap pekan.
+            <div className="lg:col-span-6 space-y-3.5 lg:pb-0.5">
+              <p className="animate-editorial-in animate-delay-120 font-display text-lg sm:text-xl font-semibold text-foreground leading-snug">
+                {data.heroSubheadline}
               </p>
 
-              <div className="animate-editorial-in animate-delay-180 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <Link
-                  href="/kontak?tab=siswa"
-                  className="inline-flex min-h-11 items-center justify-center rounded-control bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover active:scale-[0.985] transition-all duration-150 focus-ring"
+              <p className="animate-editorial-in animate-delay-120 text-sm sm:text-base text-secondary-foreground leading-relaxed">
+                Di sini, setiap anak disambut dengan sabar—tanpa memandang latar
+                belakang keluarga, tanpa rasa takut salah, dan{" "}
+                <strong className="font-semibold text-foreground">
+                  100% bebas biaya
+                </strong>
+                . Bersama para pengajar relawan yang melayani dengan hati, kami
+                mendampingi anak-anak di Lawang agar kembali menemukan
+                kegembiraan belajar, melancarkan bacaan, dan bertumbuh dengan
+                budi pekerti yang luhur.
+              </p>
+
+              <div className="animate-editorial-in animate-delay-180 pt-0.5">
+                <a
+                  href="#siapa-kami"
+                  className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline focus-ring rounded-control py-1"
                 >
-                  Daftarkan peserta didik
-                </Link>
-                <Link
-                  href="/program"
-                  className="group inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control bg-surface border border-border px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-surface-subtle hover:border-border-strong transition-colors duration-150 focus-ring"
-                >
-                  <span>Lihat program &amp; jadwal</span>
+                  <span>Kenali lebih dekat Rumah Belajar Griya Asih</span>
                   <span
                     aria-hidden="true"
-                    className="transition-transform duration-150 group-hover:translate-x-1"
+                    className="transition-transform duration-150 group-hover:translate-y-0.5"
                   >
-                    →
+                    ↓
                   </span>
-                </Link>
+                </a>
               </div>
             </div>
           </div>
@@ -369,7 +375,7 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <RevealOnScroll>
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-left">
-              <div className="space-y-1.5 max-w-2xl">
+              <div className="space-y-1.5">
                 <p className="type-eyebrow text-primary uppercase tracking-wider">
                   Kurikulum &amp; Kelas Aktif
                 </p>
@@ -379,7 +385,7 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
                 >
                   Apa yang dipelajari anak-anak setiap pekan?
                 </h2>
-                <p className="text-sm text-secondary-foreground">
+                <p className="text-sm text-secondary-foreground max-w-2xl">
                   Kurikulum terarah yang disinkronkan langsung dari ruang kerja
                   akademik pengurus.
                 </p>
@@ -544,7 +550,7 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 text-left">
           <RevealOnScroll>
-            <div className="flex items-end justify-between gap-4">
+            <div className="flex flex-col items-start gap-2">
               <div className="space-y-1">
                 <p className="type-eyebrow text-primary uppercase tracking-wider">
                   Warta &amp; Dokumentasi
@@ -558,7 +564,7 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
               </div>
               <Link
                 href="/kabar"
-                className="group text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0 focus-ring rounded-control"
+                className="group text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1 focus-ring rounded-control"
               >
                 <span>Semua kabar &amp; foto</span>
                 <span
@@ -735,7 +741,7 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
         >
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <RevealOnScroll>
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 text-left">
+              <div className="flex flex-col items-start gap-2 text-left">
                 <div className="space-y-1">
                   <p className="type-eyebrow text-primary uppercase tracking-wider">
                     Tim Pengajar Relawan
@@ -749,11 +755,9 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
                 </div>
                 <Link
                   href="/program#relawan"
-                  className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline shrink-0 focus-ring rounded-control"
+                  className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline focus-ring rounded-control"
                 >
-                  <span>
-                    Lihat semua {data.volunteerTeachers.length} pengajar
-                  </span>
+                  <span>Lihat semua pengajar</span>
                   <span
                     aria-hidden="true"
                     className="transition-transform duration-150 group-hover:translate-x-1"

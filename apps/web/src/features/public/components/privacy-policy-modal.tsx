@@ -117,10 +117,10 @@ export function PrivacyPolicyModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="legal-modal-title"
-        className="relative z-10 w-full md:max-w-lg bg-surface text-foreground rounded-t-card md:rounded-card border border-border-subtle shadow-overlay p-6 max-h-[85vh] overflow-y-auto space-y-4 transition-transform duration-200 motion-reduce:transition-none"
+        className="relative z-10 w-full md:max-w-lg bg-surface text-foreground rounded-t-card md:rounded-card border border-border-subtle shadow-overlay max-h-[85vh] flex flex-col overflow-hidden transition-transform duration-200 motion-reduce:transition-none"
       >
-        {/* Header: Title + Close Button */}
-        <div className="flex items-center justify-between gap-4 border-b border-border-subtle pb-3">
+        {/* Fixed Header: Title + Close Button */}
+        <div className="shrink-0 flex items-center justify-between gap-4 border-b border-border-subtle bg-surface px-6 pt-5 pb-3">
           <h2 id="legal-modal-title" className="font-sans text-lg font-bold text-foreground">
             {title}
           </h2>
@@ -128,14 +128,14 @@ export function PrivacyPolicyModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-ring transition-colors duration-200"
+            className="min-w-11 min-h-11 -mr-2 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-surface-subtle focus-ring transition-colors duration-200 cursor-pointer"
           >
             <CloseIcon aria-hidden="true" className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Content Body / Graceful Fallback */}
-        <div className="pt-1">
+        {/* Scrollable Content Body / Graceful Fallback */}
+        <div className="flex-1 overflow-y-auto px-6 py-4">
           {content !== undefined && content.trim().length > 0 ? (
             <div className="prose prose-sm text-sm text-foreground whitespace-pre-line leading-relaxed">
               {content}

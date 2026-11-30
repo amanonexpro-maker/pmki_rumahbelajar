@@ -58,8 +58,8 @@ export function PublicFooter() {
   }, [modalState.type]);
 
   return (
-    <footer className="border-t border-border-subtle py-8 sm:py-10 bg-surface">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-center gap-3 text-center">
+    <footer className="border-t border-border-subtle py-4 sm:py-5 bg-surface">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-center gap-1.5 text-center">
         {/* BARIS 1: Sosial Media Row (Graceful absent saat SOCIAL_LINKS kosong) */}
         {SOCIAL_LINKS && SOCIAL_LINKS.length > 0 && (
           <div className="flex items-center justify-center gap-x-5">
@@ -74,7 +74,7 @@ export function PublicFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`Ikuti kami di ${link.platform}`}
-                  className="min-w-11 min-h-11 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary transition-colors duration-200 focus-ring"
+                  className="min-w-10 min-h-10 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary transition-colors duration-200 focus-ring"
                 >
                   <SocialIcon aria-hidden="true" className="w-5 h-5 shrink-0" />
                 </a>
@@ -88,7 +88,7 @@ export function PublicFooter() {
           <button
             type="button"
             onClick={() => handleOpenModal("privacy")}
-            className="text-xs text-muted-foreground hover:text-primary transition-colors duration-200 underline-offset-2 hover:underline focus-ring rounded-control px-1 py-0.5 min-h-11 inline-flex items-center"
+            className="text-xs text-muted-foreground hover:text-primary transition-colors duration-200 underline-offset-2 hover:underline focus-ring rounded-control px-1.5 py-2 inline-flex items-center cursor-pointer"
           >
             Kebijakan Privasi
           </button>
@@ -98,18 +98,16 @@ export function PublicFooter() {
           <button
             type="button"
             onClick={() => handleOpenModal("terms")}
-            className="text-xs text-muted-foreground hover:text-primary transition-colors duration-200 underline-offset-2 hover:underline focus-ring rounded-control px-1 py-0.5 min-h-11 inline-flex items-center"
+            className="text-xs text-muted-foreground hover:text-primary transition-colors duration-200 underline-offset-2 hover:underline focus-ring rounded-control px-1.5 py-2 inline-flex items-center cursor-pointer"
           >
             Syarat &amp; Ketentuan
           </button>
         </div>
 
         {/* BARIS 3: Copyright Row */}
-        <div className="w-full border-t border-border-subtle pt-3 mt-1">
-          <p className="text-xs text-muted-foreground text-center">
-            © {currentYear} {ORG.name} Hub — {UNIT.taglineFooter}
-          </p>
-        </div>
+        <p className="text-[11px] sm:text-xs text-muted-foreground text-center">
+          © {currentYear} {ORG.name} Hub — {UNIT.taglineFooter}
+        </p>
       </div>
 
       {/* Accessible Modal Legal / Bottom-Sheet */}

@@ -8,7 +8,8 @@ import { createClient } from "@supabase/supabase-js";
  * CRITICAL RULE (D-29 & Product Owner Rule #3):
  * Signed read URL TTL MUST strictly exceed Next.js page cache/revalidate TTL.
  */
-export const PAGE_CACHE_REVALIDATE_SECONDS = 300; // 5 minutes
+export const PAGE_CACHE_REVALIDATE_SECONDS = 3600; // 1 hour (cacheLife("hours"))
+export const PAGE_CACHE_EXPIRE_SECONDS = 86400; // 1 day (cacheLife("hours") expire)
 
 export function getMediaBucketName(): string {
   return process.env.SUPABASE_STORAGE_BUCKET || "media";
@@ -16,13 +17,13 @@ export function getMediaBucketName(): string {
 
 export function getMediaSignedUrlTtlSeconds(): number {
   const configured = Number.parseInt(
-    process.env.MEDIA_SIGNED_URL_TTL ?? "3600",
+    process.env.MEDIA_SIGNED_URL_TTL ?? "90000",
     10
   );
   const safeConfigured =
-    Number.isFinite(configured) && configured > 0 ? configured : 3600;
-  // Guarantee TTL > PAGE_CACHE_REVALIDATE_SECONDS (minimum 2x revalidate window)
-  return Math.max(safeConfigured, PAGE_CACHE_REVALIDATE_SECONDS * 2);
+    Number.isFinite(configured) && configured > 0 ? configured : 90000;
+  // Guarantee TTL strictly exceeds Next.js cacheLife("hours") expire window (24h + 1h buffer)
+  return Math.max(safeConfigured, PAGE_CACHE_EXPIRE_SECONDS + 3600);
 }
 
 function createSupabaseStorageAdminClient() {

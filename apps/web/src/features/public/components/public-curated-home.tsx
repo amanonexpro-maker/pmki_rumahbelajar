@@ -209,6 +209,9 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
                       fill
                       sizes="80px"
                       priority
+                      unoptimized={primaryArticle.coverSignedUrl.includes(
+                        "/storage/v1/object/sign/"
+                      )}
                       className="object-cover group-hover:scale-105 transition-transform duration-200"
                     />
                   </div>
@@ -253,6 +256,9 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
                         alt={secondaryItem.item.title}
                         fill
                         sizes="(max-width: 768px) 100vw, 300px"
+                        unoptimized={secondaryItem.item.signedReadUrl.includes(
+                          "/storage/v1/object/sign/"
+                        )}
                         className="object-cover group-hover:scale-105 transition-transform duration-200"
                       />
                     </div>
@@ -276,6 +282,9 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
                         alt={secondaryItem.item.title}
                         fill
                         sizes="(max-width: 768px) 100vw, 300px"
+                        unoptimized={secondaryItem.item.coverSignedUrl.includes(
+                          "/storage/v1/object/sign/"
+                        )}
                         className="object-cover group-hover:scale-105 transition-transform duration-200"
                       />
                     </div>

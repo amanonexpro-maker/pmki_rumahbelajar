@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cacheLife } from "next/cache";
 import { ArrowLeft, Calendar, MapPin, Share2, ShieldCheck, User } from "lucide-react";
+import { Skeleton } from "@/components/ui";
 import { ICON_MAP } from "@/config/icons";
 import { formatToIndonesianStandard } from "@/utils/date-formatter";
 import {
@@ -40,11 +42,17 @@ export function generateWaShareText(content: PublicContent, canonicalUrl: string
   return `📰 Warta Griya Asih: "${content.title}"\n\n${content.excerpt}\n\nTanggal: ${dateStr}\n\nBaca warta selengkapnya di sini:\n${canonicalUrl}\n\n#GriyaAsih #KabarGriyaAsih #RumahBelajar`;
 }
 
+async function getCachedPublicArticleDetail(slug: string) {
+  "use cache";
+  cacheLife("hours");
+  return getPublicArticleDetail(slug);
+}
+
 export async function generateMetadata({
   params,
 }: PublicKabarDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const content = await getPublicArticleDetail(slug);
+  const content = await getCachedPublicArticleDetail(slug);
 
   if (!content) {
     return {
@@ -239,7 +247,7 @@ function KabarGalleryAlbumView({
 async function KabarDetailContent({ slug }: { slug: string }) {
   "use cache";
   cacheLife("hours");
-  const content = await getPublicArticleDetail(slug);
+  const content = await getCachedPublicArticleDetail(slug);
 
   if (!content) {
     notFound();
@@ -365,6 +373,9 @@ async function KabarDetailContent({ slug }: { slug: string }) {
                   fill
                   priority
                   sizes="(max-width: 1024px) 100vw, 896px"
+                  unoptimized={(content.coverSignedUrl || content.coverImage || "").includes(
+                    "/storage/v1/object/sign/"
+                  )}
                   className="object-cover"
                 />
               </div>
@@ -427,9 +438,43 @@ async function KabarDetailContent({ slug }: { slug: string }) {
   );
 }
 
-export default async function PublicKabarDetailPage({
+function KabarDetailSkeleton() {
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
+      <PublicNavbar activeSection="kabar" />
+      <main
+        aria-busy="true"
+        className="flex-1 py-8 sm:py-12 max-w-3xl w-full mx-auto px-4 sm:px-6 lg:px-8 space-y-6"
+      >
+        <Skeleton className="h-4 w-48" />
+        <div className="space-y-3">
+          <Skeleton className="h-8 w-4/5" />
+          <Skeleton className="h-4 w-64" />
+        </div>
+        <Skeleton className="h-64 sm:h-80 w-full rounded-card" />
+        <div className="space-y-2.5">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-4 w-3/4" />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+async function KabarDetailResolved({
   params,
 }: PublicKabarDetailPageProps) {
   const { slug } = await params;
   return <KabarDetailContent slug={slug} />;
+}
+
+export default function PublicKabarDetailPage({
+  params,
+}: PublicKabarDetailPageProps) {
+  return (
+    <Suspense fallback={<KabarDetailSkeleton />}>
+      <KabarDetailResolved params={params} />
+    </Suspense>
+  );
 }

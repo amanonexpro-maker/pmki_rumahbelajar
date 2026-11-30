@@ -241,6 +241,9 @@ export function KabarFeedView({
                           alt={`${item.title} (Berita)`}
                           fill
                           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 380px"
+                          unoptimized={item.coverUrl.includes(
+                            "/storage/v1/object/sign/"
+                          )}
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                         {/* Discrete Type Badge */}
@@ -293,6 +296,9 @@ export function KabarFeedView({
                         alt={`${item.title} (Galeri)`}
                         fill
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 380px"
+                        unoptimized={item.coverUrl.includes(
+                          "/storage/v1/object/sign/"
+                        )}
                         className="object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                       {/* Discrete Type Badge */}

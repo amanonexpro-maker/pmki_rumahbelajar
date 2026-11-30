@@ -101,13 +101,6 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${plusJakartaSans.variable} ${newsreader.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('reduce-motion-active');}}catch(e){}})();`,
-          }}
-        />
-      </head>
       <body
         suppressHydrationWarning
         className="min-h-full bg-background text-foreground font-sans flex flex-col"

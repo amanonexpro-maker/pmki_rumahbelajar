@@ -1,4 +1,12 @@
-import { boolean, index, pgTable, text, uuid } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  doublePrecision,
+  index,
+  integer,
+  pgTable,
+  text,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { archiveColumns, auditColumns, newId } from "../_shared";
 import { organizations } from "./organizations";
 
@@ -13,6 +21,11 @@ export const serviceUnits = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     location: text("location"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    checkinRadiusMeters: integer("checkin_radius_meters")
+      .notNull()
+      .default(200),
     active: boolean("active").notNull().default(true),
     ...auditColumns,
     ...archiveColumns,

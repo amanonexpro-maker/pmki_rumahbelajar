@@ -41,6 +41,16 @@ export const attendanceStatusEnum = pgEnum("attendance_status", [
   "PERMITTED",
 ]);
 
+export const staffAttendanceStatusEnum = pgEnum("staff_attendance_status", [
+  "PRESENT",
+  "PERMITTED",
+]);
+
+export const staffAttendanceVerificationEnum = pgEnum(
+  "staff_attendance_verification",
+  ["GPS", "MANUAL", "EXEMPT_PERMITTED"]
+);
+
 export const consentStatusEnum = pgEnum("consent_status", [
   "GRANTED",
   "DENIED",

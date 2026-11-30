@@ -4,6 +4,8 @@ import {
   AttendanceWorkspaceClient,
   getAttendanceSessionWorkspaceView,
   getQuickAttendanceRosterView,
+  getStaffAttendanceWorkspaceView,
+  getTodayJakartaIsoDate,
   listAttendanceSessionHistory,
 } from "@/features/attendance";
 import { requireSession } from "@/server/auth/session";
@@ -39,11 +41,11 @@ export default async function WorkspaceAttendancePage({
     : [];
 
   const selectedClassId = resolvedParams.classId ?? classes[0]?.id ?? "";
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getTodayJakartaIsoDate();
   const selectedDate = resolvedParams.date ?? todayIso;
   const selectedTab = resolvedParams.tab ?? "session";
 
-  const [sessionViewRes, historyRes, quickRes] = await Promise.all([
+  const [sessionViewRes, historyRes, quickRes, staffRes] = await Promise.all([
     selectedClassId
       ? getAttendanceSessionWorkspaceView(session, {
           classId: selectedClassId,
@@ -52,6 +54,10 @@ export default async function WorkspaceAttendancePage({
       : Promise.resolve(null),
     listAttendanceSessionHistory(session, selectedClassId || undefined),
     getQuickAttendanceRosterView(session, { sessionDate: selectedDate }),
+    getStaffAttendanceWorkspaceView(session, {
+      serviceUnitId: primaryUnitId,
+      selectedDate,
+    }),
   ]);
 
   if (sessionViewRes && !sessionViewRes.success) {
@@ -75,6 +81,7 @@ export default async function WorkspaceAttendancePage({
       classes={classes}
       sessionView={sessionViewRes?.success ? sessionViewRes.data : null}
       quickRoster={quickRes.success ? quickRes.data : null}
+      staffAttendance={staffRes.success ? staffRes.data : null}
       historyItems={historyRes.success ? historyRes.data : []}
       initialClassId={selectedClassId}
       initialDate={selectedDate}

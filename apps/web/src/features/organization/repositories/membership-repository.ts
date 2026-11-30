@@ -197,3 +197,50 @@ export async function upsertUserScopeMembershipRow(params: {
     .returning();
   return upserted;
 }
+
+export interface ServiceUnitGeofenceDTO {
+  serviceUnitId: string;
+  organizationId: string;
+  name: string;
+  latitude: number | null;
+  longitude: number | null;
+  checkinRadiusMeters: number;
+}
+
+export async function findServiceUnitGeofence(
+  serviceUnitId: string
+): Promise<ServiceUnitGeofenceDTO | null> {
+  const [row] = await db
+    .select({
+      serviceUnitId: serviceUnits.id,
+      organizationId: serviceUnits.organizationId,
+      name: serviceUnits.name,
+      latitude: serviceUnits.latitude,
+      longitude: serviceUnits.longitude,
+      checkinRadiusMeters: serviceUnits.checkinRadiusMeters,
+    })
+    .from(serviceUnits)
+    .where(
+      and(eq(serviceUnits.id, serviceUnitId), isNull(serviceUnits.archivedAt))
+    )
+    .limit(1);
+
+  return row ?? null;
+}
+
+export async function findActiveUserIdsByServiceUnit(
+  serviceUnitId: string
+): Promise<string[]> {
+  const rows = await db
+    .select({ userId: userMemberships.userId })
+    .from(userMemberships)
+    .where(
+      and(
+        eq(userMemberships.serviceUnitId, serviceUnitId),
+        eq(userMemberships.active, true),
+        isNull(userMemberships.archivedAt)
+      )
+    );
+
+  return Array.from(new Set(rows.map((row) => row.userId)));
+}

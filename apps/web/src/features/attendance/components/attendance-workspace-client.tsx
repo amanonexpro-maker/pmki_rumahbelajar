@@ -31,14 +31,17 @@ import type {
   AttendanceSessionHistoryItemDTO,
   QuickAttendanceWorkspaceViewDTO,
 } from "../types/attendance-types";
+import type { StaffAttendanceWorkspaceViewDTO } from "../types/staff-attendance-types";
 import { AttendanceListItem } from "./attendance-list-item";
 import { QuickAttendanceTab } from "./quick-attendance-tab";
+import { StaffAttendanceTab } from "./staff-attendance-tab";
 import { SyncStatusBanner } from "./sync-status-banner";
 
 export interface AttendanceWorkspaceClientProps {
   classes: ClassSummaryDTO[];
   sessionView: AttendanceSessionDetailDTO | null;
   quickRoster?: QuickAttendanceWorkspaceViewDTO | null;
+  staffAttendance?: StaffAttendanceWorkspaceViewDTO | null;
   historyItems: AttendanceSessionHistoryItemDTO[];
   initialClassId: string;
   initialDate: string;
@@ -54,6 +57,7 @@ export function AttendanceWorkspaceClient({
   classes,
   sessionView,
   quickRoster = null,
+  staffAttendance = null,
   historyItems,
   initialClassId,
   initialDate,
@@ -118,6 +122,15 @@ export function AttendanceWorkspaceClient({
       label: "Presensi cepat",
       count: quickRoster?.items.length,
     },
+    ...(staffAttendance
+      ? [
+          {
+            id: "staff",
+            label: "Tim Pelayanan",
+            count: staffAttendance.records.length,
+          },
+        ]
+      : []),
     {
       id: "history",
       label: "Riwayat sesi",
@@ -155,12 +168,12 @@ export function AttendanceWorkspaceClient({
       <div className="rounded-card border border-border bg-surface p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div
           className={
-            activeTab === "quick"
+            activeTab === "quick" || activeTab === "staff"
               ? "grid grid-cols-1 gap-3 flex-1 sm:max-w-xs"
               : "grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1"
           }
         >
-          {activeTab !== "quick" && (
+          {activeTab !== "quick" && activeTab !== "staff" && (
             <div className="space-y-1">
               <label
                 htmlFor="attendance-class-select"
@@ -188,7 +201,11 @@ export function AttendanceWorkspaceClient({
 
           <DatePicker
             id="attendance-date-input"
-            label="Tanggal sesi belajar"
+            label={
+              activeTab === "staff"
+                ? "Tanggal kehadiran tim"
+                : "Tanggal sesi belajar"
+            }
             value={initialDate}
             onChange={(v) => updateUrl({ date: v })}
             containerClassName="space-y-1"
@@ -466,6 +483,9 @@ export function AttendanceWorkspaceClient({
             </ul>
           )}
         </div>
+      )}
+      {activeTab === "staff" && staffAttendance && (
+        <StaffAttendanceTab view={staffAttendance} onRefresh={handleRefresh} />
       )}
     </div>
   );

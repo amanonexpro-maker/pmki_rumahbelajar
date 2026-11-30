@@ -129,6 +129,7 @@ export function getRoleLabel(role: SystemRole): string {
 export type AuditEntityType =
   | "student"
   | "attendance_session"
+  | "staff_attendance"
   | "development_note"
   | "consent"
   | "media_asset"
@@ -142,6 +143,7 @@ export type AuditEntityType =
 export const AUDIT_ENTITY_META: Record<AuditEntityType, { label: string }> = {
   student: { label: "Peserta didik" },
   attendance_session: { label: "Sesi kehadiran" },
+  staff_attendance: { label: "Presensi tim pelayanan" },
   development_note: { label: "Catatan perkembangan" },
   consent: { label: "Persetujuan wali" },
   media_asset: { label: "Dokumentasi" },

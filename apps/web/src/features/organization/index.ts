@@ -7,10 +7,13 @@ export {
   assignOrUpdateUserScopeMembership,
   getDefaultPilotServiceUnit,
   getOrganizationScopeCatalog,
+  getServiceUnitGeofence,
   getUserMemberships,
+  listActiveUserIdsForServiceUnit,
   listAllUserScopeMemberships,
   type MembershipRecord,
   type ScopeCatalogDTO,
+  type ServiceUnitGeofenceDTO,
   type ServiceUnitScope,
   type UserMembershipDetailDTO,
 } from "./services/membership-service";

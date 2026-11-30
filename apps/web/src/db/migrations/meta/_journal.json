@@ -50,6 +50,13 @@
       "when": 1796019619881,
       "tag": "0006_ambiguous_joseph",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796025573563,
+      "tag": "0007_slippery_grandmaster",
+      "breakpoints": true
     }
   ]
 }

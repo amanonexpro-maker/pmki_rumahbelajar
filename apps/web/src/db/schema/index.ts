@@ -21,6 +21,7 @@ export * from "./students/guardians";
 export * from "./students/student-guardians";
 export * from "./attendance/attendance-sessions";
 export * from "./attendance/attendance-records";
+export * from "./attendance/staff-attendance-records";
 export * from "./development/development-categories";
 export * from "./development/development-notes";
 export * from "./consent/consents";

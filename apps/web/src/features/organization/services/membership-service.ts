@@ -1,11 +1,14 @@
 import {
   findActiveMembershipsByUserId,
+  findActiveUserIdsByServiceUnit,
   findAllUserMembershipsDetailed,
   findPilotServiceUnit,
   findScopeCatalog,
+  findServiceUnitGeofence,
   upsertUserScopeMembershipRow,
   type MembershipRecord,
   type ScopeCatalogDTO,
+  type ServiceUnitGeofenceDTO,
   type ServiceUnitScope,
   type UserMembershipDetailDTO,
 } from "../repositories/membership-repository";
@@ -13,6 +16,7 @@ import {
 export type {
   MembershipRecord,
   ScopeCatalogDTO,
+  ServiceUnitGeofenceDTO,
   ServiceUnitScope,
   UserMembershipDetailDTO,
 };
@@ -50,4 +54,16 @@ export async function assignOrUpdateUserScopeMembership(params: {
   actorId: string;
 }) {
   return upsertUserScopeMembershipRow(params);
+}
+
+export async function getServiceUnitGeofence(
+  serviceUnitId: string
+): Promise<ServiceUnitGeofenceDTO | null> {
+  return findServiceUnitGeofence(serviceUnitId);
+}
+
+export async function listActiveUserIdsForServiceUnit(
+  serviceUnitId: string
+): Promise<string[]> {
+  return findActiveUserIdsByServiceUnit(serviceUnitId);
 }

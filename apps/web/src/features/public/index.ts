@@ -8,11 +8,13 @@ export {
   CANONICAL_AUTHENTIC_ALBUMS,
   CANONICAL_AUTHENTIC_PUBLICATIONS,
   CANONICAL_PUBLIC_COPY,
+  HERO_SHOWCASE_SLIDES,
   PUBLIC_COORDINATOR_CONTACTS,
   PUBLIC_GRADE_TARGETS,
   PUBLIC_PROGRAMS_LIST,
   PUBLIC_SCHEDULE_SLOTS,
   PUBLIC_VOLUNTEER_TEACHERS,
+  type HeroShowcaseSlide,
 } from "./constants/portal-content";
 
 export {
@@ -70,6 +72,7 @@ export { PublicProgramsSection } from "./components/public-programs-section";
 export { PublicCommunityStorySection } from "./components/public-community-story-section";
 export { PublicContactForm } from "./components/public-contact-form";
 export { PublicRegistrationCtaSection } from "./components/public-registration-cta-section";
+export { HeroStoryShowcase } from "./components/hero-story-showcase";
 export { PublicCuratedHome } from "./components/public-curated-home";
 export { KabarFeedView, type KabarTabFilter } from "./components/kabar-feed-view";
 export { KabarEmptyState } from "./components/kabar-empty-state";

@@ -28,6 +28,58 @@ export const CANONICAL_PUBLIC_COPY = {
   subDistrictsLabel: "Kelurahan Kalirejo & Kelurahan Lawang",
 } as const;
 
+export interface HeroShowcaseSlide {
+  readonly id: string;
+  readonly chapter: string;
+  readonly tabLabel: string;
+  readonly caption: string;
+  readonly imageUrl: string;
+  readonly objectPositionClass: string;
+}
+
+/**
+ * Empat foto dokumenter terkurasi (bebas artefak lensa, plafon kosong, atau stiker)
+ * untuk sampul editorial Beranda.
+ */
+export const HERO_SHOWCASE_SLIDES: readonly HeroShowcaseSlide[] = [
+  {
+    id: "keluarga-besar",
+    chapter: "Keluarga Besar Griya Asih",
+    tabLabel: "Keluarga Besar",
+    caption:
+      "Puluhan peserta didik dan pengajar relawan tumbuh bersama dalam kehangatan di halaman Rumah Belajar Griya Asih, Lawang.",
+    imageUrl: "/images/gallery/griya_asih_10.jpg",
+    objectPositionClass: "object-[center_32%]",
+  },
+  {
+    id: "matematika-bahasa",
+    chapter: "Matematika & Bahasa Inggris",
+    tabLabel: "Sesi Akademik",
+    caption:
+      "Pendampingan dekat di meja belajar lipat—membangun nalar berhitung dan keberanian bercakap Bahasa Inggris tanpa rasa takut salah.",
+    imageUrl: "/images/gallery/griya_asih_6.jpg",
+    objectPositionClass: "object-[center_55%]",
+  },
+  {
+    id: "karakter-kebersamaan",
+    chapter: "Budi Pekerti & Karakter",
+    tabLabel: "Budi Pekerti",
+    caption:
+      "Membiasakan salam santun, saling menghargai teman lintas latar belakang, dan mendengarkan dengan penuh perhatian.",
+    imageUrl: "/images/gallery/griya_asih_12.jpg",
+    objectPositionClass: "object-[center_52%]",
+  },
+  {
+    id: "literasi-personal",
+    chapter: "Pendampingan Literasi 1 Jam",
+    tabLabel: "Literasi Membaca",
+    caption:
+      "Setiap anak didampingi sesuai kecepatannya sendiri hingga mampu membaca mandiri dengan wajah percaya diri.",
+    imageUrl: "/images/gallery/griya_asih_5.jpg",
+    objectPositionClass: "object-[center_48%]",
+  },
+] as const;
+
 export const PUBLIC_PROGRAMS_LIST: PublicProgramItemDTO[] = [
   {
     id: "matematika-ceria",
@@ -278,7 +330,7 @@ Keputusan penting ini diambil berkaitan langsung dengan permintaan peserta didik
 "Kami melihat semangat belajar anak-anak luar biasa. Dengan ditambahkannya kelas 8, kami menyiapkan metode penalaran matematika yang lebih mendalam, Bahasa Inggris lanjutan dengan metode percakapan serta role-play, dan buku referensi khusus," tutur Ms. Evi selaku Koordinator Unit.
 
 Rumah Belajar Griya Asih kini didukung oleh 13 pengajar relawan berdedikasi yang berasal dari guru sekolah Katolik dan guru sekolah negeri di sekitar Lawang. Pembelajaran dilaksanakan setiap hari Sabtu pukul 15.00 s/d 17.00 WIB.`,
-    coverSignedUrl: "/images/gallery/griya_asih_8.jpg",
+    coverSignedUrl: "/images/gallery/griya_asih_10.jpg",
     publishedAt: "2026-08-01T09:00:00.000Z",
     publishedDateFormatted: "1 Agustus 2026",
     authorLabel: "Tim Pelayanan Griya Asih",
@@ -298,7 +350,7 @@ Rumah Belajar Griya Asih kini didukung oleh 13 pengajar relawan berdedikasi yang
 Bukti nyata keberhasilan program ini tampak pada 3 peserta didik kelas 2 yang semula belum lancar membaca. Setelah rutin mengikuti sesi khusus membaca, saat ini mereka telah berhasil membaca dengan lancar sehingga di tahun ajaran 2026/2027 sudah dapat mengikuti kelas pembelajaran sesuai jenjangnya.
 
 Kami percaya bahwa setiap anak memiliki kesempatan untuk berkembang. Dengan pendampingan yang tulus dan penuh kasih, peserta didik dapat bertumbuh menjadi pribadi yang percaya diri dan penuh rasa ingin tahu.`,
-    coverSignedUrl: "/images/gallery/griya_asih_7.jpg",
+    coverSignedUrl: "/images/gallery/griya_asih_5.jpg",
     publishedAt: "2026-09-15T10:00:00.000Z",
     publishedDateFormatted: "15 September 2026",
     authorLabel: "Tim Pelayanan Griya Asih",
@@ -321,7 +373,7 @@ Kami percaya bahwa setiap anak memiliki kesempatan untuk berkembang. Dengan pend
 - Mata Pelajaran: Matematika Ceria, Bahasa Inggris Praktis, Pendidikan Karakter, dan Kelas Khusus Membaca (1 Jam).
 
 Peserta didik diharapkan hadir 15 menit sebelum jam belajar dimulai dengan membawa buku catatan dan alat tulis masing-masing. Rumah belajar yang terbuka bagi semua anak di wilayah Kalirejo, Lawang, dan sekitarnya tanpa memandang latar belakang suku maupun agama.`,
-    coverSignedUrl: "/images/gallery/griya_asih_4.jpg",
+    coverSignedUrl: "/images/gallery/griya_asih_6.jpg",
     publishedAt: "2026-10-01T08:00:00.000Z",
     publishedDateFormatted: "1 Oktober 2026",
     eventDate: "28 November 2026",
@@ -360,31 +412,31 @@ export const CANONICAL_AUTHENTIC_ALBUMS: GalleryAlbumContent[] = [
     author: "Tim Pelayanan Griya Asih",
     description:
       "Dokumentasi kebersamaan dan keceriaan peserta didik bersama para pengajar relawan saat sesi bimbingan belajar Matematika Ceria, Literasi Membaca, dan Bahasa Inggris di RAAL Griya Asih Lawang.",
-    coverImage: "/images/gallery/griya_asih_8.jpg",
+    coverImage: "/images/gallery/griya_asih_10.jpg",
     photos: [
       {
-        url: "/images/gallery/griya_asih_8.jpg",
-        caption: "Kelompok belajar peserta didik jenjang SMP Kelas 7 & 8 bersama pengajar relawan matematika.",
-      },
-      {
-        url: "/images/gallery/griya_asih_7.jpg",
-        caption: "Pojok baca dan pendampingan literasi membaca intensif 1 jam bagi peserta didik TK dan SD.",
-      },
-      {
-        url: "/images/gallery/griya_asih_4.jpg",
-        caption: "Sesi bimbingan belajar Matematika Ceria dengan penalaran soal cerita terpadu.",
-      },
-      {
-        url: "/images/gallery/griya_asih_9.jpg",
-        caption: "Foto bersama seluruh peserta didik dan pengajar relawan dengan seragam Rumah Belajar Griya Asih di halaman RAAL.",
-      },
-      {
         url: "/images/gallery/griya_asih_10.jpg",
+        caption: "Foto bersama keluarga besar peserta didik dan pengajar relawan di halaman Rumah Belajar Griya Asih.",
+      },
+      {
+        url: "/images/gallery/griya_asih_6.jpg",
+        caption: "Sesi bimbingan belajar Matematika Ceria dan latihan berhitung terpadu.",
+      },
+      {
+        url: "/images/gallery/griya_asih_12.jpg",
         caption: "Sesi pembiasaan salam santun, pendidikan karakter, dan budi pekerti.",
       },
       {
-        url: "/images/gallery/griya_asih_11.jpg",
-        caption: "Suasana ruang belajar yang nyaman, terbuka, dan penuh kasih didampingi para pengajar.",
+        url: "/images/gallery/griya_asih_5.jpg",
+        caption: "Pendampingan literasi membaca intensif dan latihan mandiri peserta didik.",
+      },
+      {
+        url: "/images/gallery/griya_asih_15.jpg",
+        caption: "Diskusi kelompok kecil bersama pengajar relawan Bahasa Inggris.",
+      },
+      {
+        url: "/images/gallery/griya_asih_2.jpg",
+        caption: "Keceriaan bersama anak-anak dalam kegiatan kebersamaan di RAAL Griya Asih.",
       },
     ],
   },
@@ -397,18 +449,18 @@ export const CANONICAL_AUTHENTIC_ALBUMS: GalleryAlbumContent[] = [
     author: "Tim Pelayanan Griya Asih",
     description:
       "Potret antusiasme dan kesungguhan anak-anak dalam mengikuti latihan pemantapan evaluasi belajar semester ganjil tahun ajaran 2026/2027.",
-    coverImage: "/images/gallery/griya_asih_1.jpg",
+    coverImage: "/images/gallery/griya_asih_13.jpg",
     photos: [
       {
-        url: "/images/gallery/griya_asih_1.jpg",
-        caption: "Latihan pemantapan materi matematika dasar dan penalaran logika berhitung.",
+        url: "/images/gallery/griya_asih_13.jpg",
+        caption: "Latihan pemantapan materi matematika dan penalaran soal cerita.",
       },
       {
-        url: "/images/gallery/griya_asih_2.jpg",
-        caption: "Pendampingan privat bagi peserta didik jenjang sekolah dasar yang memerlukan bimbingan tambahan.",
+        url: "/images/gallery/griya_asih_6.jpg",
+        caption: "Pendampingan dekat bagi peserta didik jenjang sekolah dasar.",
       },
       {
-        url: "/images/gallery/griya_asih_3.jpg",
+        url: "/images/gallery/griya_asih_15.jpg",
         caption: "Diskusi kelompok bimbingan belajar Bahasa Inggris praktis dan percakapan kontekstual.",
       },
       {
@@ -416,8 +468,8 @@ export const CANONICAL_AUTHENTIC_ALBUMS: GalleryAlbumContent[] = [
         caption: "Suasana tenang saat evaluasi mandiri kelancaran membaca peserta didik.",
       },
       {
-        url: "/images/gallery/griya_asih_6.jpg",
-        caption: "Apresiasi atas ketekunan dan kemajuan belajar peserta didik di akhir sesi.",
+        url: "/images/gallery/griya_asih_3.jpg",
+        caption: "Kebersamaan pengurus dan pelayan Rumah Belajar Griya Asih Lawang.",
       },
     ],
   },

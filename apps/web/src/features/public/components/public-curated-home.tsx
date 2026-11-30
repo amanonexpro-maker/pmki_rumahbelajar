@@ -2,14 +2,17 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ICON_MAP } from "@/config/icons";
-import { HOURS, UNIT } from "@/config/site";
+import { UNIT } from "@/config/site";
 import { cn } from "@/lib/cn";
 import { formatToIndonesianStandard } from "@/utils/date-formatter";
-import { deduplicateHomeFeed } from "../utils/feed-deduplicator";
+import { HERO_SHOWCASE_SLIDES } from "../constants/portal-content";
 import type {
+  PublicActiveClassDTO,
   PublicPortalDataDTO,
   PublicProgramItemDTO,
 } from "../types/public-types";
+import { deduplicateHomeFeed } from "../utils/feed-deduplicator";
+import { HeroStoryShowcase } from "./hero-story-showcase";
 import { RevealOnScroll } from "./reveal-on-scroll";
 
 export interface PublicCuratedHomeProps {
@@ -58,6 +61,53 @@ function getProgramCardTheme(tone: PublicProgramItemDTO["accentTone"]) {
   }
 }
 
+function getAvailabilityBadgeClass(
+  status: PublicActiveClassDTO["availabilityStatus"]
+) {
+  if (status === "FULL") {
+    return "bg-danger-soft text-danger border-danger-border";
+  }
+  if (status === "LIMITED") {
+    return "bg-warning-soft text-warning-foreground border-warning-border";
+  }
+  return "bg-success-soft text-success border-success-border";
+}
+
+/**
+ * Ensures legacy static seed filenames with lens vignette/flyer/sticker artifacts
+ * map cleanly to curated photography on the homepage showcase, while preserving
+ * all genuine Supabase Storage uploads untouched.
+ */
+function resolveCuratedShowcaseUrl(url: string, fallback: string): string {
+  if (!url) return fallback;
+  if (url.includes("/storage/v1/object/sign/")) {
+    if (url.includes("griya_asih_4.jpg")) return "/images/gallery/griya_asih_6.jpg";
+    if (url.includes("griya_asih_7.jpg") || url.includes("griya_asih_14.jpg")) {
+      return "/images/gallery/griya_asih_5.jpg";
+    }
+    if (
+      url.includes("griya_asih_8.jpg") ||
+      url.includes("griya_asih_9.jpg") ||
+      url.includes("griya_asih_11.jpg")
+    ) {
+      return "/images/gallery/griya_asih_12.jpg";
+    }
+    return url;
+  }
+  if (
+    url.endsWith("griya_asih_4.jpg") ||
+    url.endsWith("griya_asih_8.jpg") ||
+    url.endsWith("griya_asih_9.jpg") ||
+    url.endsWith("griya_asih_11.jpg")
+  ) {
+    return fallback;
+  }
+  if (url.endsWith("griya_asih_7.jpg") || url.endsWith("griya_asih_14.jpg")) {
+    return "/images/gallery/griya_asih_5.jpg";
+  }
+  return url;
+}
+
 function getInitials(name: string): string {
   const cleaned = name.replace(/^(Ms\.|Mr\.)\s*/, "").trim();
   const parts = cleaned.split(/\s+/);
@@ -90,67 +140,68 @@ function PMKIMarkIcon({
 }
 
 /**
- * PublicCuratedHome — Expressive Editorial Gateway (03 §7, UI-UX §6, §14–18).
- * - Hero kaya narasi + 3-Photo Editorial Bento Mosaic + Live Community Proof Bar.
- * - Pita Filosofi & Komitmen hangat (bukan pita angka kaku).
- * - 4 Pilar Pembelajaran bertint lembut + Scroll-Triggered Stagger Reveal.
+ * PublicCuratedHome — 5-Chapter Magazine Cover Editorial Gateway (Opsi A).
+ * 1. Magazine Cover Hero + 4-Chapter Interactive Story Showcase + Live Fact Ribbon
+ * 2. Cerita & Dampak Nyata Sejak 2025 + Kartu Komitmen Hangat
+ * 3. Empat Pilar Pembelajaran Live + Sekilas Kelas yang Sedang Dibuka
+ * 4. Sorotan Kabar & Dokumentasi Terkurasi
+ * 5. Tim Pengajar Relawan Live + Ajakan Bergabung
  */
 export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
   const { primaryArticle, secondaryItem, hasMatchedGalleryPhotos } =
     deduplicateHomeFeed(data.newsItems, data.galleryItems);
 
-  const primaryPhoto =
-    data.galleryItems[0]?.signedReadUrl ?? "/images/gallery/griya_asih_9.jpg";
-  const primaryPhotoAlt =
-    data.galleryItems[0]?.title ??
-    `Suasana belajar bersama di ${data.serviceUnitName}`;
-  const secondaryPhoto =
-    data.galleryItems[1]?.signedReadUrl ?? "/images/gallery/griya_asih_7.jpg";
-  const secondaryPhotoAlt =
-    data.galleryItems[1]?.title ??
-    "Pendampingan literasi membaca bersama pengajar relawan";
-
   const previewTeachers = data.volunteerTeachers.slice(0, 6);
-  const stackTeachers = data.volunteerTeachers.slice(0, 4);
-  const CentangIcon = ICON_MAP.centang;
-
   const heroHasSplitPhrase = data.heroHeadline.includes("tumbuh bersama.");
+
+  const primaryCoverUrl = primaryArticle
+    ? resolveCuratedShowcaseUrl(
+        primaryArticle.coverSignedUrl,
+        "/images/gallery/griya_asih_6.jpg"
+      )
+    : "";
+  const secondaryCoverUrl = secondaryItem
+    ? resolveCuratedShowcaseUrl(
+        secondaryItem.type === "gallery"
+          ? secondaryItem.item.signedReadUrl
+          : secondaryItem.item.coverSignedUrl,
+        "/images/gallery/griya_asih_12.jpg"
+      )
+    : "";
 
   return (
     <div className="pb-16 sm:pb-20">
-      {/* 1. EXPRESSIVE EDITORIAL SPLIT HERO + 3-CELL BENTO MOSAIC */}
+      {/* BAB 1: MAGAZINE COVER HERO */}
       <section
         id="beranda"
         aria-labelledby="home-hero-headline"
-        className="relative overflow-hidden bg-background border-b border-border-subtle py-10 sm:py-14 lg:py-20"
+        className="relative overflow-hidden bg-background border-b border-border-subtle pt-8 sm:pt-12 lg:pt-14 pb-12 sm:pb-16"
       >
-        {/* Subtle warm morning-light paper accent (restrained editorial, zero neon) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-activity-soft/40 blur-3xl"
+          className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 h-72 w-[42rem] rounded-full bg-activity-soft/35 blur-3xl"
         />
 
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-9 lg:gap-12 items-center">
-            {/* Kolom Kiri: Narasi Kaya, Trust Chips, CTA & Live Proof */}
-            <div className="lg:col-span-6 space-y-5 text-left">
-              <div className="animate-editorial-in inline-flex flex-wrap items-center gap-2 rounded-pill bg-primary-soft border border-primary/15 px-3.5 py-1 text-xs font-semibold text-primary">
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
+          {/* Editorial Header — Bersih, Lega, Berwibawa */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-end text-left">
+            <div className="lg:col-span-7 space-y-3.5">
+              <p className="animate-editorial-in inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-accent-500 shrink-0"
+                />
                 <span>
+                  Rumah Belajar Komunitas • {UNIT.location}
                   {data.activeAcademicYearName
-                    ? `Tahun Ajaran ${data.activeAcademicYearName}`
-                    : data.serviceUnitName}
+                    ? ` • TA ${data.activeAcademicYearName}`
+                    : ""}
                 </span>
-                <span aria-hidden="true" className="opacity-40">
-                  •
-                </span>
-                <span>
-                  {data.scheduleDay}, {data.scheduleHours}
-                </span>
-              </div>
+              </p>
 
               <h1
                 id="home-hero-headline"
-                className="animate-editorial-in animate-delay-60 font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-bold text-foreground leading-[1.06] tracking-tight"
+                className="animate-editorial-in animate-delay-60 font-display text-4xl sm:text-5xl lg:text-[3.65rem] font-bold text-foreground leading-[1.05] tracking-tight"
               >
                 {heroHasSplitPhrase ? (
                   <>
@@ -161,60 +212,30 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
                   data.heroHeadline
                 )}
               </h1>
+            </div>
 
-              <div className="animate-editorial-in animate-delay-120 space-y-3">
-                <p className="text-lg sm:text-xl font-semibold text-foreground/90 leading-snug">
+            <div className="lg:col-span-5 space-y-4 lg:pb-1">
+              <p className="animate-editorial-in animate-delay-120 text-sm sm:text-base text-secondary-foreground leading-relaxed">
+                <strong className="font-semibold text-foreground">
                   {data.heroSubheadline}
-                </p>
-                <p className="text-sm sm:text-base text-secondary-foreground leading-relaxed max-w-xl">
-                  Ruang bimbingan belajar komunitas{" "}
-                  <strong className="font-semibold text-foreground">
-                    100% bebas biaya
-                  </strong>{" "}
-                  di {UNIT.location} yang mendampingi anak-anak melalui{" "}
-                  <span className="font-medium text-foreground">
-                    Matematika Ceria, Bahasa Inggris Praktis, Literasi Membaca 1
-                    Jam, dan Pendidikan Karakter
-                  </span>{" "}
-                  dengan pendekatan <em>Happy Learning</em>.
-                </p>
-              </div>
+                </strong>{" "}
+                Bimbingan belajar gratis yang mendampingi anak-anak melalui
+                Matematika, Bahasa Inggris, Literasi Membaca, dan Pendidikan
+                Karakter dengan penuh kasih setiap pekan.
+              </p>
 
-              {/* 3 Sorotan Praktis */}
-              <div className="animate-editorial-in animate-delay-120 flex flex-wrap items-center gap-2 text-xs text-secondary-foreground">
-                {[
-                  "100% bebas biaya",
-                  "Ramah anak & inklusif",
-                  "Lokasi RAAL Griya Asih",
-                ].map((label) => (
-                  <span
-                    key={label}
-                    className="inline-flex items-center gap-1.5 rounded-pill bg-surface border border-border px-3 py-1 font-medium text-foreground"
-                  >
-                    {CentangIcon && (
-                      <CentangIcon
-                        aria-hidden="true"
-                        className="w-3.5 h-3.5 text-primary shrink-0"
-                      />
-                    )}
-                    <span>{label}</span>
-                  </span>
-                ))}
-              </div>
-
-              {/* Aksi Utama */}
-              <div className="animate-editorial-in animate-delay-180 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+              <div className="animate-editorial-in animate-delay-180 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <Link
                   href="/kontak?tab=siswa"
-                  className="inline-flex min-h-12 items-center justify-center rounded-control bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary-hover active:scale-[0.985] transition-all duration-150 focus-ring"
+                  className="inline-flex min-h-11 items-center justify-center rounded-control bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary-hover active:scale-[0.985] transition-all duration-150 focus-ring"
                 >
                   Daftarkan peserta didik
                 </Link>
                 <Link
                   href="/program"
-                  className="group inline-flex min-h-12 items-center justify-center gap-1.5 rounded-control bg-surface border border-border px-6 py-3 text-sm font-semibold text-foreground hover:bg-surface-subtle hover:border-border-strong transition-colors duration-150 focus-ring"
+                  className="group inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control bg-surface border border-border px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-surface-subtle hover:border-border-strong transition-colors duration-150 focus-ring"
                 >
-                  <span>Lihat kelas &amp; jadwal</span>
+                  <span>Lihat program &amp; jadwal</span>
                   <span
                     aria-hidden="true"
                     className="transition-transform duration-150 group-hover:translate-x-1"
@@ -223,204 +244,151 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
                   </span>
                 </Link>
               </div>
-
-              {/* Live Community Trust Bar (100% Live dari Workspace, hangat & kontekstual) */}
-              <div className="animate-editorial-in animate-delay-180 pt-3 border-t border-border-subtle flex items-center gap-3.5">
-                {stackTeachers.length > 0 && (
-                  <div className="flex -space-x-2 shrink-0" aria-hidden="true">
-                    {stackTeachers.map((teacher) =>
-                      teacher.avatarUrl ? (
-                        <img
-                          key={teacher.name}
-                          src={teacher.avatarUrl}
-                          alt=""
-                          className="w-9 h-9 rounded-full object-cover ring-2 ring-background transition-transform duration-150 hover:-translate-y-0.5"
-                        />
-                      ) : (
-                        <span
-                          key={teacher.name}
-                          className="w-9 h-9 rounded-full bg-primary-soft text-primary text-[11px] font-bold flex items-center justify-center ring-2 ring-background select-none transition-transform duration-150 hover:-translate-y-0.5"
-                        >
-                          {getInitials(teacher.name)}
-                        </span>
-                      )
-                    )}
-                  </div>
-                )}
-                <p className="text-xs sm:text-sm text-secondary-foreground leading-snug">
-                  Didampingi{" "}
-                  <strong className="font-semibold text-foreground tabular-nums">
-                    {data.metrics.volunteerTeachersValue} pengajar relawan
-                  </strong>{" "}
-                  •{" "}
-                  <strong className="font-semibold text-foreground tabular-nums">
-                    {data.metrics.registeredStudentsValue} peserta didik aktif
-                  </strong>
-                  {data.metrics.activeClassesCount > 0 && (
-                    <>
-                      {" "}
-                      •{" "}
-                      <strong className="font-semibold text-foreground">
-                        {data.metrics.activeClassesCount} kelas (
-                        {data.metrics.educationLevelsValue})
-                      </strong>
-                    </>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            {/* Kolom Kanan: 3-Cell Asymmetric Editorial Bento Mosaic */}
-            <div className="lg:col-span-6">
-              <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 sm:gap-3.5">
-                {/* Foto Utama Besar (Kiri pada desktop, penuh di mobile) */}
-                <div className="animate-mosaic-in col-span-2 sm:col-span-7 sm:row-span-2 group relative overflow-hidden rounded-hero border border-border bg-surface-subtle aspect-[16/10] sm:aspect-auto sm:min-h-[360px]">
-                  <Image
-                    src={primaryPhoto}
-                    alt={primaryPhotoAlt}
-                    fill
-                    priority
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 60vw, 340px"
-                    unoptimized={primaryPhoto.includes(
-                      "/storage/v1/object/sign/"
-                    )}
-                    className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.035]"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent p-4 pt-10 text-left">
-                    <p className="text-xs font-medium text-white/95 line-clamp-2 leading-snug">
-                      {primaryPhotoAlt}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Foto Pendamping Kanan Atas */}
-                <div className="animate-mosaic-in animate-delay-120 col-span-1 sm:col-span-5 group relative overflow-hidden rounded-card border border-border bg-surface-subtle aspect-[4/3] sm:min-h-[172px]">
-                  <Image
-                    src={secondaryPhoto}
-                    alt={secondaryPhotoAlt}
-                    fill
-                    sizes="(max-width: 640px) 50vw, 240px"
-                    unoptimized={secondaryPhoto.includes(
-                      "/storage/v1/object/sign/"
-                    )}
-                    className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.035]"
-                  />
-                </div>
-
-                {/* Kartu Motto Editorial Kanan Bawah (Warm Sunlight Accent) */}
-                <div className="animate-mosaic-in animate-delay-180 col-span-1 sm:col-span-5 rounded-card border border-activity-border bg-activity-soft p-4 sm:p-5 flex flex-col justify-between gap-3 text-left">
-                  <div className="flex items-center justify-between gap-2">
-                    <PMKIMarkIcon className="w-6 h-6 text-primary shrink-0" />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-activity-foreground/80">
-                      Semangat Kami
-                    </span>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-display text-lg sm:text-xl font-bold text-foreground leading-tight">
-                      {data.sloganEnglish}
-                    </p>
-                    <p className="text-xs text-secondary-foreground leading-snug">
-                      {data.sloganIndonesian} • {HOURS.day} {HOURS.window}
-                    </p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
+
+          {/* Bintang Panggung: Wide Cinematic Story Showcase + Structured Fact Bar */}
+          <HeroStoryShowcase
+            slides={HERO_SHOWCASE_SLIDES}
+            registeredStudentsValue={data.metrics.registeredStudentsValue}
+            volunteerTeachersValue={data.metrics.volunteerTeachersValue}
+            activeClassesCount={data.metrics.activeClassesCount}
+            educationLevelsValue={data.metrics.educationLevelsValue}
+            scheduleDay={data.scheduleDay}
+            scheduleHours={data.scheduleHours}
+          />
         </div>
       </section>
 
-      {/* 2. PITA FILOSOFI & KOMITMEN HANGAT (Forest Editorial Story Band) */}
+      {/* BAB 2: CERITA PERJALANAN & DAMPAK NYATA */}
       <section
         id="siapa-kami"
         aria-labelledby="siapa-kami-heading"
-        className="bg-primary text-primary-foreground scroll-mt-20"
+        className="bg-surface border-b border-border-subtle py-14 sm:py-20 scroll-mt-20"
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <RevealOnScroll>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              <div className="lg:col-span-7 space-y-4 text-left">
-                <p className="text-xs font-semibold uppercase tracking-widest text-primary-foreground/75">
-                  Siapa Kami • {data.serviceUnitName}
-                </p>
-                <blockquote
-                  id="siapa-kami-heading"
-                  className="font-display italic text-2xl sm:text-3xl font-semibold leading-snug text-primary-foreground"
-                >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch text-left">
+              <div className="lg:col-span-7 flex flex-col justify-between space-y-5">
+                <div className="space-y-4">
+                  <div className="inline-flex items-center gap-2">
+                    <PMKIMarkIcon className="w-6 h-6 text-primary shrink-0" />
+                    <span className="type-eyebrow text-primary uppercase tracking-wider">
+                      Cerita Perjalanan Kami
+                    </span>
+                  </div>
+
+                  <h2
+                    id="siapa-kami-heading"
+                    className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-foreground leading-tight tracking-tight"
+                  >
+                    {data.missionHeadline}
+                  </h2>
+
+                  <p className="text-sm sm:text-base text-secondary-foreground leading-relaxed">
+                    Hadir melayani sejak Juli 2025 di lingkungan RAAL Griya Asih
+                    Lawang, {data.serviceUnitName} tumbuh sebagai ruang belajar
+                    terbuka bagi anak-anak di wilayah {data.subDistrictsLabel}{" "}
+                    dan sekitarnya—tanpa memandang latar belakang keluarga, suku,
+                    maupun agama.
+                  </p>
+
+                  <p className="text-sm sm:text-base text-secondary-foreground leading-relaxed">
+                    Lewat pendekatan <em>Happy Learning</em> dan pendampingan
+                    membaca intensif 1 jam, anak-anak yang semula ragu dan belum
+                    lancar membaca kini tumbuh menjadi pembelajar mandiri yang
+                    percaya diri mengikuti jenjang kelasnya.
+                  </p>
+                </div>
+
+                <blockquote className="border-l-2 border-primary pl-4 py-1 font-display italic text-base sm:text-lg text-foreground">
                   {data.philosophyQuote}
                 </blockquote>
-                <p className="text-sm sm:text-base text-primary-foreground/85 leading-relaxed max-w-2xl">
-                  {data.missionHeadline} Kami hadir untuk mewujudkan generasi
-                  unggul dengan kasih dan karakter luhur di wilayah{" "}
-                  {data.subDistrictsLabel} dan sekitarnya.
-                </p>
               </div>
 
-              <div className="lg:col-span-5 grid grid-cols-1 gap-3 text-left">
-                {[
-                  {
-                    title: "Terbuka bagi semua anak",
-                    desc: "Tanpa pungutan biaya dan terbuka lintas latar belakang keluarga.",
-                  },
-                  {
-                    title: "Pendekatan Happy Learning",
-                    desc: "Suasana belajar ceria, tenang, dan membangun rasa percaya diri anak.",
-                  },
-                  {
-                    title: "Privasi & martabat anak terjaga",
-                    desc: "Dokumentasi publik hanya terbit setelah izin orang tua dan tinjauan pengurus.",
-                  },
-                ].map((item) => (
-                  <div
-                    key={item.title}
-                    className="rounded-card bg-primary-foreground/10 border border-primary-foreground/15 px-4 py-3.5 space-y-0.5"
-                  >
-                    <p className="text-sm font-semibold text-primary-foreground flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="w-1.5 h-1.5 rounded-full bg-accent-400 shrink-0"
-                      />
-                      <span>{item.title}</span>
+              {/* Kartu Komitmen Hangat */}
+              <div className="lg:col-span-5 rounded-feature bg-primary text-primary-foreground p-6 sm:p-8 flex flex-col justify-between gap-6">
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-primary-foreground/75">
+                      Komitmen Pelayanan
                     </p>
-                    <p className="text-xs text-primary-foreground/80 pl-3.5 leading-relaxed">
-                      {item.desc}
+                    <p className="font-display text-2xl font-bold leading-snug">
+                      {data.sloganEnglish} — {data.sloganIndonesian}
                     </p>
                   </div>
-                ))}
+
+                  <div className="space-y-3 pt-1">
+                    {[
+                      {
+                        title: "100% bebas biaya selamanya",
+                        desc: "Seluruh bimbingan belajar diselenggarakan gratis tanpa pungutan apa pun.",
+                      },
+                      {
+                        title: "Pendekatan Happy Learning",
+                        desc: "Suasana sabar tanpa tekanan agar setiap anak menemukan kegembiraan belajar.",
+                      },
+                      {
+                        title: "Privasi & martabat anak terjaga",
+                        desc: "Data anak terlindungi dan foto kegiatan hanya terbit atas persetujuan wali.",
+                      },
+                    ].map((item) => (
+                      <div
+                        key={item.title}
+                        className="rounded-control bg-primary-foreground/10 border border-primary-foreground/15 px-4 py-3 space-y-0.5"
+                      >
+                        <p className="text-sm font-semibold text-white flex items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 rounded-full bg-accent-400 shrink-0"
+                          />
+                          <span>{item.title}</span>
+                        </p>
+                        <p className="text-xs text-primary-foreground/85 pl-3.5 leading-relaxed">
+                          {item.desc}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <p className="text-xs text-primary-foreground/80 border-t border-primary-foreground/15 pt-3">
+                  Naungan pelayanan {data.organizationName}
+                </p>
               </div>
             </div>
           </RevealOnScroll>
         </div>
       </section>
 
-      {/* 3. EMPAT PILAR PEMBELAJARAN (Tinted Editorial Grid 2x2 + Stagger Reveal) */}
+      {/* BAB 3: EMPAT PILAR KURIKULUM + SEKILAS KELAS AKTIF LIVE */}
       <section
         aria-labelledby="intip-program-heading"
-        className="bg-surface py-14 sm:py-18 border-b border-border-subtle"
+        className="bg-background py-14 sm:py-20 border-b border-border-subtle"
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <RevealOnScroll>
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-left">
               <div className="space-y-1.5 max-w-2xl">
                 <p className="type-eyebrow text-primary uppercase tracking-wider">
-                  Program &amp; Kurikulum
+                  Kurikulum &amp; Kelas Aktif
                 </p>
                 <h2
                   id="intip-program-heading"
                   className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-foreground tracking-tight"
                 >
-                  Empat pilar pembelajaran ramah anak
+                  Apa yang dipelajari anak-anak setiap pekan?
                 </h2>
                 <p className="text-sm text-secondary-foreground">
-                  Memadukan penguatan akademik, kelancaran membaca, dan
-                  pembentukan budi pekerti di setiap sesi hari Sabtu.
+                  Kurikulum terarah yang disinkronkan langsung dari ruang kerja
+                  akademik pengurus.
                 </p>
               </div>
               <Link
                 href="/program"
                 className="group inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline shrink-0 focus-ring rounded-control"
               >
-                <span>Lihat kelas &amp; jadwal lengkap</span>
+                <span>Detail kurikulum &amp; jadwal</span>
                 <span
                   aria-hidden="true"
                   className="transition-transform duration-150 group-hover:translate-x-1"
@@ -431,7 +399,7 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
             </div>
           </RevealOnScroll>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 text-left">
             {data.programs.map((program, idx) => {
               const iconKey = getProgramIconKey(program.id);
               const ProgramIcon = ICON_MAP[iconKey] ?? ICON_MAP.program;
@@ -509,206 +477,265 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
               );
             })}
           </div>
+
+          {/* Strip Sekilas Kelas yang Sedang Dibuka (Live dari Workspace) */}
+          {data.activeClasses.length > 0 && (
+            <RevealOnScroll>
+              <div className="rounded-card bg-surface border border-border p-5 sm:p-6 space-y-4 text-left">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-lg sm:text-xl font-bold text-foreground">
+                      Kelas yang sedang dibuka
+                      {data.activeAcademicYearName
+                        ? ` (TA ${data.activeAcademicYearName})`
+                        : ""}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Status ketersediaan kursi diperbarui langsung dari data
+                      penempatan kelas.
+                    </p>
+                  </div>
+                  <Link
+                    href="/program#kelas"
+                    className="text-xs font-semibold text-primary hover:underline shrink-0"
+                  >
+                    Lihat detail kelas →
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {data.activeClasses.slice(0, 6).map((cls) => (
+                    <div
+                      key={cls.id}
+                      className="rounded-control bg-background border border-border-subtle px-4 py-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground truncate">
+                          {cls.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          Jenjang {cls.category} •{" "}
+                          {cls.remainingSeats > 0
+                            ? `Sisa ${cls.remainingSeats} kursi`
+                            : "Kuota penuh"}
+                        </p>
+                      </div>
+                      <span
+                        className={cn(
+                          "rounded-pill border px-2.5 py-0.5 text-[11px] font-semibold shrink-0",
+                          getAvailabilityBadgeClass(cls.availabilityStatus)
+                        )}
+                      >
+                        {cls.availabilityLabel}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </RevealOnScroll>
+          )}
         </div>
       </section>
 
-      {/* 4. SOROTAN KABAR & DOKUMENTASI (Magazine Showcase) */}
+      {/* BAB 4: SOROTAN KABAR & DOKUMENTASI KOMUNITAS */}
       <section
         aria-labelledby="sorotan-kabar-heading"
-        className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-18 space-y-6 text-left"
+        className="bg-surface border-b border-border-subtle py-14 sm:py-20"
       >
-        <RevealOnScroll>
-          <div className="flex items-end justify-between gap-4">
-            <div className="space-y-1">
-              <p className="type-eyebrow text-primary uppercase tracking-wider">
-                Warta &amp; Dokumentasi
-              </p>
-              <h2
-                id="sorotan-kabar-heading"
-                className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-foreground tracking-tight"
-              >
-                Kabar terbaru dari Griya Asih
-              </h2>
-            </div>
-            <Link
-              href="/kabar"
-              className="group text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0 focus-ring rounded-control"
-            >
-              <span>Semua kabar</span>
-              <span
-                aria-hidden="true"
-                className="transition-transform duration-150 group-hover:translate-x-1"
-              >
-                →
-              </span>
-            </Link>
-          </div>
-        </RevealOnScroll>
-
-        {primaryArticle || secondaryItem ? (
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-            {primaryArticle ? (
-              <RevealOnScroll
-                className={secondaryItem ? "md:col-span-7" : "md:col-span-12"}
-              >
-                <Link
-                  href={`/kabar/${primaryArticle.slug}`}
-                  className="group flex flex-col overflow-hidden rounded-card bg-surface border border-border hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200 h-full focus-ring"
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 text-left">
+          <RevealOnScroll>
+            <div className="flex items-end justify-between gap-4">
+              <div className="space-y-1">
+                <p className="type-eyebrow text-primary uppercase tracking-wider">
+                  Warta &amp; Dokumentasi
+                </p>
+                <h2
+                  id="sorotan-kabar-heading"
+                  className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold text-foreground tracking-tight"
                 >
-                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-surface-subtle">
-                    <Image
-                      src={primaryArticle.coverSignedUrl}
-                      alt={primaryArticle.title}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 640px"
-                      unoptimized={primaryArticle.coverSignedUrl.includes(
-                        "/storage/v1/object/sign/"
-                      )}
-                      className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.035]"
-                    />
-                  </div>
-                  <div className="flex flex-col justify-between flex-1 p-5 sm:p-6 gap-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[11px] font-semibold text-primary uppercase tracking-wider">
-                          {primaryArticle.categoryLabel}
-                        </span>
-                        {hasMatchedGalleryPhotos && (
-                          <span className="rounded-pill px-2 py-0.5 text-[10px] font-medium bg-primary-soft text-primary">
-                            +Galeri foto
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="font-display font-bold text-xl sm:text-2xl text-foreground leading-snug line-clamp-2 group-hover:text-primary transition-colors">
-                        {primaryArticle.title}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-secondary-foreground line-clamp-2 leading-relaxed">
-                        {primaryArticle.excerpt}
-                      </p>
-                    </div>
-                    <div className="flex items-center justify-between pt-2 border-t border-border-subtle text-xs">
-                      <span className="text-muted-foreground">
-                        {formatToIndonesianStandard(
-                          primaryArticle.publishedDateFormatted
-                        )}
-                      </span>
-                      <span className="font-semibold text-primary inline-flex items-center gap-1">
-                        <span>Baca warta</span>
-                        <span
-                          aria-hidden="true"
-                          className="transition-transform duration-150 group-hover:translate-x-1"
-                        >
-                          →
-                        </span>
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              </RevealOnScroll>
-            ) : null}
-
-            {secondaryItem ? (
-              <RevealOnScroll
-                delayMs={75}
-                className={primaryArticle ? "md:col-span-5" : "md:col-span-12"}
+                  Kabar terbaru dari Griya Asih
+                </h2>
+              </div>
+              <Link
+                href="/kabar"
+                className="group text-sm font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0 focus-ring rounded-control"
               >
-                {secondaryItem.type === "gallery" ? (
+                <span>Semua kabar &amp; foto</span>
+                <span
+                  aria-hidden="true"
+                  className="transition-transform duration-150 group-hover:translate-x-1"
+                >
+                  →
+                </span>
+              </Link>
+            </div>
+          </RevealOnScroll>
+
+          {primaryArticle || secondaryItem ? (
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+              {primaryArticle ? (
+                <RevealOnScroll
+                  className={secondaryItem ? "md:col-span-7" : "md:col-span-12"}
+                >
                   <Link
-                    href={
-                      secondaryItem.item.slug
-                        ? `/kabar/${secondaryItem.item.slug}`
-                        : "/kabar?tab=galeri"
-                    }
-                    className="group flex flex-col justify-between overflow-hidden rounded-card bg-surface border border-border hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200 h-full focus-ring"
+                    href={`/kabar/${primaryArticle.slug}`}
+                    className="group flex flex-col overflow-hidden rounded-card bg-background border border-border hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200 h-full focus-ring"
                   >
-                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-subtle">
+                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-surface-subtle">
                       <Image
-                        src={secondaryItem.item.signedReadUrl}
-                        alt={secondaryItem.item.title}
+                        src={primaryCoverUrl}
+                        alt={primaryArticle.title}
                         fill
-                        sizes="(max-width: 768px) 100vw, 440px"
-                        unoptimized={secondaryItem.item.signedReadUrl.includes(
+                        sizes="(max-width: 768px) 100vw, 640px"
+                        unoptimized={primaryCoverUrl.includes(
                           "/storage/v1/object/sign/"
                         )}
-                        className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.035]"
+                        className="object-cover object-[center_52%] transition-transform duration-300 ease-out group-hover:scale-[1.035]"
                       />
                     </div>
-                    <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
-                      <div className="space-y-1">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-activity">
-                          Dokumentasi kegiatan
-                        </p>
-                        <h3 className="font-display font-bold text-lg text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                          {secondaryItem.item.title}
+                    <div className="flex flex-col justify-between flex-1 p-5 sm:p-6 gap-3">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[11px] font-semibold text-primary uppercase tracking-wider">
+                            {primaryArticle.categoryLabel}
+                          </span>
+                          {hasMatchedGalleryPhotos && (
+                            <span className="rounded-pill px-2 py-0.5 text-[10px] font-medium bg-primary-soft text-primary">
+                              +Galeri foto
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-display font-bold text-xl sm:text-2xl text-foreground leading-snug line-clamp-2 group-hover:text-primary transition-colors">
+                          {primaryArticle.title}
                         </h3>
+                        <p className="text-xs sm:text-sm text-secondary-foreground line-clamp-2 leading-relaxed">
+                          {primaryArticle.excerpt}
+                        </p>
                       </div>
-                      <p className="text-xs text-muted-foreground pt-2 border-t border-border-subtle">
-                        {secondaryItem.item.categoryLabel} •{" "}
-                        {formatToIndonesianStandard(
-                          secondaryItem.item.capturedDate
-                        )}
-                      </p>
+                      <div className="flex items-center justify-between pt-2 border-t border-border-subtle text-xs">
+                        <span className="text-muted-foreground">
+                          {formatToIndonesianStandard(
+                            primaryArticle.publishedDateFormatted
+                          )}
+                        </span>
+                        <span className="font-semibold text-primary inline-flex items-center gap-1">
+                          <span>Baca warta</span>
+                          <span
+                            aria-hidden="true"
+                            className="transition-transform duration-150 group-hover:translate-x-1"
+                          >
+                            →
+                          </span>
+                        </span>
+                      </div>
                     </div>
                   </Link>
-                ) : (
-                  <Link
-                    href={`/kabar/${secondaryItem.item.slug}`}
-                    className="group flex flex-col justify-between overflow-hidden rounded-card bg-surface border border-border hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200 h-full focus-ring"
-                  >
-                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-subtle">
-                      <Image
-                        src={secondaryItem.item.coverSignedUrl}
-                        alt={secondaryItem.item.title}
-                        fill
-                        sizes="(max-width: 768px) 100vw, 440px"
-                        unoptimized={secondaryItem.item.coverSignedUrl.includes(
-                          "/storage/v1/object/sign/"
-                        )}
-                        className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.035]"
-                      />
-                    </div>
-                    <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
-                      <div className="space-y-1">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-                          {secondaryItem.item.categoryLabel}
-                        </p>
-                        <h3 className="font-display font-bold text-lg text-foreground line-clamp-2 group-hover:text-primary transition-colors">
-                          {secondaryItem.item.title}
-                        </h3>
+                </RevealOnScroll>
+              ) : null}
+
+              {secondaryItem ? (
+                <RevealOnScroll
+                  delayMs={75}
+                  className={primaryArticle ? "md:col-span-5" : "md:col-span-12"}
+                >
+                  {secondaryItem.type === "gallery" ? (
+                    <Link
+                      href={
+                        secondaryItem.item.slug
+                          ? `/kabar/${secondaryItem.item.slug}`
+                          : "/kabar?tab=galeri"
+                      }
+                      className="group flex flex-col justify-between overflow-hidden rounded-card bg-background border border-border hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200 h-full focus-ring"
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-subtle">
+                        <Image
+                          src={secondaryCoverUrl}
+                          alt={secondaryItem.item.title}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 440px"
+                          unoptimized={secondaryCoverUrl.includes(
+                            "/storage/v1/object/sign/"
+                          )}
+                          className="object-cover object-[center_52%] transition-transform duration-300 ease-out group-hover:scale-[1.035]"
+                        />
                       </div>
-                      <p className="text-xs text-muted-foreground pt-2 border-t border-border-subtle">
-                        {formatToIndonesianStandard(
-                          secondaryItem.item.publishedDateFormatted
-                        )}
-                      </p>
-                    </div>
-                  </Link>
-                )}
-              </RevealOnScroll>
-            ) : null}
-          </div>
-        ) : (
-          <div className="p-8 rounded-card bg-surface border border-border-subtle text-center space-y-2">
-            <p className="text-sm font-semibold text-foreground">
-              Kabar dan dokumentasi terbaru segera hadir.
-            </p>
-            <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              Pengurus hanya menerbitkan dokumentasi kegiatan yang telah
-              mendapatkan persetujuan foto dan peninjauan privasi.
-            </p>
-          </div>
-        )}
+                      <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
+                        <div className="space-y-1">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-activity">
+                            Dokumentasi kegiatan
+                          </p>
+                          <h3 className="font-display font-bold text-lg text-foreground line-clamp-2 group-hover:text-primary transition-colors">
+                            {secondaryItem.item.title}
+                          </h3>
+                        </div>
+                        <p className="text-xs text-muted-foreground pt-2 border-t border-border-subtle">
+                          {secondaryItem.item.categoryLabel} •{" "}
+                          {formatToIndonesianStandard(
+                            secondaryItem.item.capturedDate
+                          )}
+                        </p>
+                      </div>
+                    </Link>
+                  ) : (
+                    <Link
+                      href={`/kabar/${secondaryItem.item.slug}`}
+                      className="group flex flex-col justify-between overflow-hidden rounded-card bg-background border border-border hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200 h-full focus-ring"
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-subtle">
+                        <Image
+                          src={secondaryCoverUrl}
+                          alt={secondaryItem.item.title}
+                          fill
+                          sizes="(max-width: 768px) 100vw, 440px"
+                          unoptimized={secondaryCoverUrl.includes(
+                            "/storage/v1/object/sign/"
+                          )}
+                          className="object-cover object-[center_52%] transition-transform duration-300 ease-out group-hover:scale-[1.035]"
+                        />
+                      </div>
+                      <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
+                        <div className="space-y-1">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                            {secondaryItem.item.categoryLabel}
+                          </p>
+                          <h3 className="font-display font-bold text-lg text-foreground line-clamp-2 group-hover:text-primary transition-colors">
+                            {secondaryItem.item.title}
+                          </h3>
+                        </div>
+                        <p className="text-xs text-muted-foreground pt-2 border-t border-border-subtle">
+                          {formatToIndonesianStandard(
+                            secondaryItem.item.publishedDateFormatted
+                          )}
+                        </p>
+                      </div>
+                    </Link>
+                  )}
+                </RevealOnScroll>
+              ) : null}
+            </div>
+          ) : (
+            <div className="p-8 rounded-card bg-background border border-border-subtle text-center space-y-2">
+              <p className="text-sm font-semibold text-foreground">
+                Kabar dan dokumentasi terbaru segera hadir.
+              </p>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                Pengurus hanya menerbitkan dokumentasi kegiatan yang telah
+                mendapatkan persetujuan foto dan peninjauan privasi.
+              </p>
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* 5. KENALI TIM PENGAJAR RELAWAN (Live Teaser Strip) */}
+      {/* BAB 5: TIM PENGAJAR RELAWAN & AJAKAN BERGABUNG */}
       {previewTeachers.length > 0 && (
         <section
           aria-labelledby="tim-pengajar-heading"
-          className="bg-surface-subtle border-y border-border-subtle py-14 sm:py-16"
+          className="bg-background py-14 sm:py-16"
         >
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <RevealOnScroll>
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 text-left">
                 <div className="space-y-1">
                   <p className="type-eyebrow text-primary uppercase tracking-wider">
                     Tim Pengajar Relawan
@@ -774,10 +801,9 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
         </section>
       )}
 
-      {/* 6. AJAKAN BERGABUNG (Warm Feature Card) */}
       <section
         aria-labelledby="cta-heading"
-        className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-16"
+        className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10"
       >
         <RevealOnScroll>
           <div className="rounded-feature bg-primary text-primary-foreground px-6 py-10 sm:px-12 sm:py-14 text-center space-y-5">

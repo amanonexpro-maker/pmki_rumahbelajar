@@ -90,10 +90,7 @@ export default async function PublicProgramPage() {
   const BiayaIcon = ICON_MAP.biaya;
 
   const formattedAddress = `${ADDRESS.street}, ${ADDRESS.rtRw}, ${ADDRESS.desa}, ${ADDRESS.kecamatan}, ${ADDRESS.kabupaten} ${ADDRESS.postalCode}`;
-  const headerPhoto =
-    data.galleryItems[1]?.signedReadUrl ??
-    data.galleryItems[0]?.signedReadUrl ??
-    "/images/gallery/griya_asih_8.jpg";
+  const headerPhoto = "/images/gallery/griya_asih_6.jpg";
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
@@ -156,7 +153,7 @@ export default async function PublicProgramPage() {
                       unoptimized={headerPhoto.includes(
                         "/storage/v1/object/sign/"
                       )}
-                      className="object-cover"
+                      className="object-cover object-[center_55%]"
                     />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs border-t border-border-subtle">

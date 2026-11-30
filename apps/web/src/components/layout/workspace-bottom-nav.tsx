@@ -98,6 +98,7 @@ export function WorkspaceBottomNav({
               <li key={item.id} className="flex-1 min-w-0">
                 <Link
                   href={item.href}
+                  aria-label={item.label}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "flex h-full min-h-[44px] w-full flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] transition-colors duration-150 focus-ring rounded-xs",
@@ -120,7 +121,9 @@ export function WorkspaceBottomNav({
                       strokeWidth={isActive ? 2.2 : 1.9}
                     />
                   </span>
-                  <span className="truncate max-w-full px-1">{item.label}</span>
+                  <span className="truncate max-w-full px-1">
+                    {item.shortLabel ?? item.label}
+                  </span>
                 </Link>
               </li>
             );

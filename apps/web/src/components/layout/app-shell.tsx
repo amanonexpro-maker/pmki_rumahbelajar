@@ -68,6 +68,7 @@ export const DEFAULT_WORKSPACE_NAV: SidebarNavGroup[] = [
       {
         id: "academic",
         label: "Kelas & Pengajar",
+        shortLabel: "Kelas",
         href: "/workspace/academic",
         icon: Building2,
         requiredPermissions: ["class.read", "teacher.read"],

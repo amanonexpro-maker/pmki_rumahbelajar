@@ -12,6 +12,7 @@ import { ThemePicker } from "./theme-picker";
 export interface SidebarNavItem {
   id: string;
   label: string;
+  shortLabel?: string;
   href: string;
   icon: LucideIcon;
   badge?: string | number;

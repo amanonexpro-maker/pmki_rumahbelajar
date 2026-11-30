@@ -13,7 +13,7 @@ export function DonationTab() {
       role="tabpanel"
       id="panel-donasi"
       aria-labelledby="tab-donasi"
-      className="max-w-2xl mx-auto space-y-6"
+      className="max-w-3xl space-y-6"
     >
       <div className="space-y-2">
         <h2 className="text-lg sm:text-xl font-bold text-foreground">

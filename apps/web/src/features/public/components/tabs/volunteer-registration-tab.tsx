@@ -81,7 +81,7 @@ export function VolunteerRegistrationTab() {
       role="tabpanel"
       id="panel-relawan"
       aria-labelledby="tab-relawan"
-      className="max-w-2xl mx-auto space-y-6"
+      className="max-w-3xl space-y-6"
     >
       <div className="space-y-1">
         <h2 className="text-lg sm:text-xl font-bold text-foreground">

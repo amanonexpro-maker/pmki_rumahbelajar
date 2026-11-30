@@ -58,47 +58,94 @@ export {
 } from "./actions/class-actions";
 
 export {
+  archiveManagedSubject,
+  createManagedSubject,
+  listPublicActiveSubjectsForUnit,
+  listSubjectsForManagement,
+  updateManagedSubject,
+} from "./services/subject-service";
+
+export {
+  archiveAcademicSubjectAction,
+  createAcademicSubjectAction,
+  updateAcademicSubjectAction,
+} from "./actions/subject-actions";
+
+export {
+  archiveManagedSchedule,
+  createManagedSchedule,
+  listPublicActiveSchedulesForUnit,
+  listSchedulesForManagement,
+  updateManagedSchedule,
+} from "./services/schedule-service";
+
+export {
+  archiveAcademicScheduleAction,
+  createAcademicScheduleAction,
+  updateAcademicScheduleAction,
+} from "./actions/schedule-actions";
+
+export {
   authorizeArchiveClass,
   authorizeCreateClass,
+  authorizeCreateSchedule,
   authorizeCreateTeacher,
   authorizeManageAcademicYears,
+  authorizeManageSubjects,
   authorizeUpdateClass,
+  authorizeUpdateSchedule,
   authorizeUpdateTeacher,
   canArchiveClass,
   canCreateClass,
+  canCreateSchedule,
   canCreateTeacher,
   canManageAcademicYears,
+  canManageSubjects,
   canReadClasses,
   canReadSchedules,
   canReadTeachers,
   canUpdateClass,
+  canUpdateSchedule,
   canUpdateTeacher,
 } from "./permissions/academic-policy";
 
 export {
   academicYearIdActionSchema,
   archiveClassSchema,
+  archiveScheduleSchema,
+  archiveSubjectSchema,
   createAcademicYearSchema,
   createClassSchema,
+  createScheduleSchema,
+  createSubjectSchema,
   createTeacherSchema,
   enrollStudentToClassSchema,
   manageCreateClassSchema,
   manageUpdateClassSchema,
   updateAcademicYearSchema,
+  updateScheduleSchema,
+  updateSubjectSchema,
   updateTeacherSchema,
+  VALID_DAYS_OF_WEEK,
   type CreateAcademicYearInput,
   type CreateClassInput,
+  type CreateScheduleInput,
+  type CreateSubjectInput,
   type CreateTeacherInput,
   type EnrollStudentToClassInput,
   type ManageCreateClassInput,
   type ManageUpdateClassInput,
   type UpdateAcademicYearInput,
+  type UpdateScheduleInput,
+  type UpdateSubjectInput,
   type UpdateTeacherInput,
 } from "./validators/academic-validator";
 
 export { AcademicWorkspaceClient } from "./components/academic-workspace-client";
 export { AcademicYearManagerTrigger } from "./components/academic-year-manager-dialog";
 export { ClassManagementSection } from "./components/class-management-section";
+export { ScheduleManagementSection } from "./components/schedule-management-section";
+export { SubjectManagementSection } from "./components/subject-management-section";
 export { TeacherManagementSection } from "./components/teacher-management-section";
 
 export type {
@@ -106,5 +153,7 @@ export type {
   ClassLearningContextDTO,
   ClassSummaryDTO,
   EnrollStudentResultDTO,
+  ManagedScheduleDTO,
   ScheduleDetailDTO,
+  SubjectDTO,
 } from "./types/academic-types";

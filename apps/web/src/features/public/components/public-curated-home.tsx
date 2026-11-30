@@ -144,7 +144,7 @@ export function PublicCuratedHome({ data }: PublicCuratedHomeProps) {
                   •
                 </span>
                 <span>
-                  {HOURS.day}, {HOURS.window}
+                  {data.scheduleDay}, {data.scheduleHours}
                 </span>
               </div>
 

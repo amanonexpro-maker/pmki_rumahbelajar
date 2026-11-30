@@ -109,3 +109,50 @@ export function authorizeArchiveClass(
 ) {
   return authorize(user, "class.archive", { serviceUnitId });
 }
+
+export function canManageSubjects(
+  user: SessionUser | null | undefined,
+  serviceUnitId?: string
+): boolean {
+  return (
+    can(user, "class.update", { serviceUnitId }) ||
+    can(user, "schedule.update", { serviceUnitId })
+  );
+}
+
+export function authorizeManageSubjects(
+  user: SessionUser | null | undefined,
+  serviceUnitId: string
+) {
+  const viaClass = authorize(user, "class.update", { serviceUnitId });
+  if (viaClass.success) return viaClass;
+  return authorize(user, "schedule.update", { serviceUnitId });
+}
+
+export function canCreateSchedule(
+  user: SessionUser | null | undefined,
+  serviceUnitId?: string
+): boolean {
+  return can(user, "schedule.create", { serviceUnitId });
+}
+
+export function canUpdateSchedule(
+  user: SessionUser | null | undefined,
+  serviceUnitId?: string
+): boolean {
+  return can(user, "schedule.update", { serviceUnitId });
+}
+
+export function authorizeCreateSchedule(
+  user: SessionUser | null | undefined,
+  serviceUnitId: string
+) {
+  return authorize(user, "schedule.create", { serviceUnitId });
+}
+
+export function authorizeUpdateSchedule(
+  user: SessionUser | null | undefined,
+  serviceUnitId: string
+) {
+  return authorize(user, "schedule.update", { serviceUnitId });
+}

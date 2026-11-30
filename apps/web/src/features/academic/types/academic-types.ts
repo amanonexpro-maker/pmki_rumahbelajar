@@ -36,6 +36,33 @@ export interface ScheduleDetailDTO {
   location: string | null;
 }
 
+export interface SubjectDTO {
+  id: string;
+  serviceUnitId: string;
+  code: string;
+  name: string;
+  description: string | null;
+  active: boolean;
+}
+
+export interface ManagedScheduleDTO {
+  id: string;
+  serviceUnitId: string;
+  classId: string;
+  className: string;
+  classCategory: string;
+  subjectId: string;
+  subjectCode: string;
+  subjectName: string;
+  teacherId: string;
+  teacherName: string;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+  active: boolean;
+}
+
 export interface ClassLearningContextDTO {
   classInfo: ClassSummaryDTO;
   schedules: ScheduleDetailDTO[];

@@ -5,12 +5,18 @@ import {
   AcademicWorkspaceClient,
   canArchiveClass,
   canCreateClass,
+  canCreateSchedule,
   canCreateTeacher,
   canManageAcademicYears,
+  canManageSubjects,
+  canReadSchedules,
   canUpdateClass,
+  canUpdateSchedule,
   canUpdateTeacher,
   listAcademicYears,
   listClassesForServiceUnit,
+  listSchedulesForManagement,
+  listSubjectsForManagement,
   listTeachersForManagement,
 } from "@/features/academic";
 import { listActiveUnitUsersWithProfile } from "@/features/identity";
@@ -23,7 +29,7 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Kelas & Pengajar | PMKI",
   description:
-    "Pengelolaan tahun ajaran, kelas aktif, kapasitas peserta didik, dan pengajar Rumah Belajar PMKI.",
+    "Pengelolaan tahun ajaran, kelas aktif, pengajar, kurikulum, dan jadwal belajar Rumah Belajar PMKI.",
 };
 
 interface AcademicPageProps {
@@ -51,16 +57,23 @@ export default async function WorkspaceAcademicPage({
     );
   }
 
-  const [academicYears, teachersRes, unitUserIds] = await Promise.all([
+  const [academicYears, teachersRes, unitUserIds, subjects] = await Promise.all([
     listAcademicYears(primaryUnitId),
     listTeachersForManagement(session, primaryUnitId),
     listActiveUserIdsForServiceUnit(primaryUnitId),
+    listSubjectsForManagement(primaryUnitId),
   ]);
 
-  const activeYear = academicYears.find((y) => y.active) ?? academicYears[0] ?? null;
+  const activeYear =
+    academicYears.find((y) => y.active) ?? academicYears[0] ?? null;
 
-  const [classes, availableUsers] = await Promise.all([
+  const canViewSchedules = canReadSchedules(session, primaryUnitId);
+
+  const [classes, schedules, availableUsers] = await Promise.all([
     listClassesForServiceUnit(primaryUnitId, activeYear?.id),
+    canViewSchedules
+      ? listSchedulesForManagement(primaryUnitId, activeYear?.id)
+      : Promise.resolve([]),
     canCreateTeacher(session, primaryUnitId) ||
     canUpdateTeacher(session, primaryUnitId)
       ? listActiveUnitUsersWithProfile(unitUserIds)
@@ -76,6 +89,8 @@ export default async function WorkspaceAcademicPage({
       academicYears={academicYears}
       classes={classes}
       teachers={teachers}
+      subjects={subjects}
+      schedules={schedules}
       availableUsers={availableUsers}
       initialTab={resolvedParams.tab ?? "classes"}
       canManageYears={canManageAcademicYears(session, primaryUnitId)}
@@ -88,6 +103,10 @@ export default async function WorkspaceAcademicPage({
       canReadTeachers={Boolean(teachersRes && teachersRes.success)}
       canCreateTeacher={canCreateTeacher(session, primaryUnitId)}
       canUpdateTeacher={canUpdateTeacher(session, primaryUnitId)}
+      canManageSubjects={canManageSubjects(session, primaryUnitId)}
+      canReadSchedules={canViewSchedules}
+      canCreateSchedule={canCreateSchedule(session, primaryUnitId)}
+      canUpdateSchedule={canUpdateSchedule(session, primaryUnitId)}
     />
   );
 }

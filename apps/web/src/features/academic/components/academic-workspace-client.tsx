@@ -9,11 +9,20 @@ import {
 } from "@/components/patterns";
 import { useUrlQueryParams } from "@/hooks/use-url-query-params";
 import type { TeacherDirectoryItemDTO } from "../services/teacher-service";
-import type { AcademicYearDTO, ClassSummaryDTO } from "../types/academic-types";
+import type {
+  AcademicYearDTO,
+  ClassSummaryDTO,
+  ManagedScheduleDTO,
+  SubjectDTO,
+} from "../types/academic-types";
 import { AcademicYearManagerTrigger } from "./academic-year-manager-dialog";
 import { ClassManagementSection } from "./class-management-section";
+import { ScheduleManagementSection } from "./schedule-management-section";
+import { SubjectManagementSection } from "./subject-management-section";
 import type { TeacherLinkableUserOption } from "./teacher-form-dialog";
 import { TeacherManagementSection } from "./teacher-management-section";
+
+type AcademicTabId = "classes" | "teachers" | "subjects" | "schedules";
 
 export interface AcademicWorkspaceClientProps {
   serviceUnitId: string;
@@ -21,6 +30,8 @@ export interface AcademicWorkspaceClientProps {
   academicYears: AcademicYearDTO[];
   classes: ClassSummaryDTO[];
   teachers: TeacherDirectoryItemDTO[];
+  subjects: SubjectDTO[];
+  schedules: ManagedScheduleDTO[];
   availableUsers: TeacherLinkableUserOption[];
   initialTab: string;
   canManageYears: boolean;
@@ -31,6 +42,10 @@ export interface AcademicWorkspaceClientProps {
   canReadTeachers: boolean;
   canCreateTeacher: boolean;
   canUpdateTeacher: boolean;
+  canManageSubjects: boolean;
+  canReadSchedules: boolean;
+  canCreateSchedule: boolean;
+  canUpdateSchedule: boolean;
 }
 
 export function AcademicWorkspaceClient({
@@ -39,6 +54,8 @@ export function AcademicWorkspaceClient({
   academicYears,
   classes,
   teachers,
+  subjects,
+  schedules,
   availableUsers,
   initialTab,
   canManageYears,
@@ -49,14 +66,24 @@ export function AcademicWorkspaceClient({
   canReadTeachers,
   canCreateTeacher,
   canUpdateTeacher,
+  canManageSubjects,
+  canReadSchedules,
+  canCreateSchedule,
+  canUpdateSchedule,
 }: AcademicWorkspaceClientProps) {
   const { updateQuery } = useUrlQueryParams();
-  const [activeTab, setActiveTab] = React.useState(
-    initialTab === "teachers" && canReadTeachers ? "teachers" : "classes"
-  );
+
+  const resolveInitialTab = (): AcademicTabId => {
+    if (initialTab === "teachers" && canReadTeachers) return "teachers";
+    if (initialTab === "subjects") return "subjects";
+    if (initialTab === "schedules" && canReadSchedules) return "schedules";
+    return "classes";
+  };
+
+  const [activeTab, setActiveTab] = React.useState<AcademicTabId>(resolveInitialTab);
   const [yearDialogOpen, setYearDialogOpen] = React.useState(false);
 
-  const switchTab = (nextTab: "classes" | "teachers") => {
+  const switchTab = (nextTab: AcademicTabId) => {
     setActiveTab(nextTab);
     updateQuery({ tab: nextTab === "classes" ? null : nextTab });
   };
@@ -82,13 +109,17 @@ export function AcademicWorkspaceClient({
     ...(canReadTeachers
       ? [{ id: "teachers", label: "Pengajar", count: teachers.length }]
       : []),
+    { id: "subjects", label: "Kurikulum", count: subjects.length },
+    ...(canReadSchedules
+      ? [{ id: "schedules", label: "Jadwal", count: schedules.length }]
+      : []),
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Kelas & Pengajar"
-        description={`Pengelolaan kelas, kapasitas belajar, dan data pengajar pada Tahun Ajaran ${activeYear?.name ?? "Aktif"}.`}
+        description={`Pengelolaan kelas, pengajar, kurikulum, dan jadwal belajar pada Tahun Ajaran ${activeYear?.name ?? "Aktif"}.`}
         primaryAction={
           canManageYears ? (
             <AcademicYearManagerTrigger
@@ -139,10 +170,17 @@ export function AcademicWorkspaceClient({
       <DetailTabs
         tabs={tabs}
         activeTab={activeTab}
-        onChange={(nextTab) =>
-          switchTab(nextTab === "teachers" ? "teachers" : "classes")
-        }
-        ariaLabel="Tab pengelolaan kelas dan pengajar"
+        onChange={(nextTab) => {
+          if (
+            nextTab === "classes" ||
+            nextTab === "teachers" ||
+            nextTab === "subjects" ||
+            nextTab === "schedules"
+          ) {
+            switchTab(nextTab);
+          }
+        }}
+        ariaLabel="Tab pengelolaan akademik"
       />
 
       {activeTab === "classes" && (
@@ -167,7 +205,26 @@ export function AcademicWorkspaceClient({
           canUpdate={canUpdateTeacher}
         />
       )}
+
+      {activeTab === "subjects" && (
+        <SubjectManagementSection
+          serviceUnitId={serviceUnitId}
+          subjects={subjects}
+          canManage={canManageSubjects}
+        />
+      )}
+
+      {activeTab === "schedules" && canReadSchedules && (
+        <ScheduleManagementSection
+          serviceUnitId={serviceUnitId}
+          schedules={schedules}
+          classes={classes}
+          subjects={subjects}
+          teachers={teachers}
+          canCreate={canCreateSchedule}
+          canUpdate={canUpdateSchedule}
+        />
+      )}
     </div>
   );
 }
-

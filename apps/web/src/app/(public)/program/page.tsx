@@ -134,8 +134,9 @@ export default async function PublicProgramPage() {
                 </h1>
                 <p className="animate-editorial-in animate-delay-120 font-sans text-sm sm:text-base text-secondary-foreground leading-relaxed max-w-2xl">
                   Setiap anak memiliki kesempatan untuk berkembang. Seluruh sesi
-                  bimbingan belajar dilaksanakan {HOURS.day.toLowerCase()} pukul{" "}
-                  {HOURS.window} di {data.serviceUnitName} bersama{" "}
+                  bimbingan belajar dilaksanakan{" "}
+                  {data.scheduleDay.toLowerCase()} pukul {data.scheduleHours} di{" "}
+                  {data.serviceUnitName} bersama{" "}
                   {data.volunteerTeachers.length > 0
                     ? `${data.volunteerTeachers.length} pengajar relawan`
                     : "para pengajar relawan"}
@@ -160,7 +161,7 @@ export default async function PublicProgramPage() {
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs border-t border-border-subtle">
                     <span className="font-semibold text-foreground">
-                      {HOURS.day} • {HOURS.window}
+                      {data.scheduleDay} • {data.scheduleHours}
                     </span>
                     <span className="rounded-pill bg-primary-soft px-2.5 py-0.5 font-semibold text-primary">
                       100% bebas biaya
@@ -429,7 +430,7 @@ export default async function PublicProgramPage() {
                       Waktu belajar
                     </p>
                     <p className="text-secondary-foreground">
-                      {HOURS.day} • {HOURS.window}
+                      {data.scheduleDay} • {data.scheduleHours}
                     </p>
                     <p className="text-muted-foreground text-xs mt-0.5">
                       {HOURS.arriveNote}

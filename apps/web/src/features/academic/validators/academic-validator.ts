@@ -219,3 +219,151 @@ export const archiveClassSchema = z.object({
     .min(5, "Alasan pengarsipan wajib diisi minimal 5 karakter.")
     .max(240, "Alasan maksimal 240 karakter."),
 });
+
+export const createSubjectSchema = z.object({
+  serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+  code: z
+    .string()
+    .trim()
+    .min(2, "Kode mata pelajaran minimal 2 karakter.")
+    .max(16, "Kode mata pelajaran maksimal 16 karakter.")
+    .transform((v) => v.toUpperCase()),
+  name: z
+    .string()
+    .trim()
+    .min(3, "Nama mata pelajaran minimal 3 karakter.")
+    .max(100, "Nama mata pelajaran maksimal 100 karakter."),
+  description: z
+    .string()
+    .trim()
+    .max(400, "Deskripsi maksimal 400 karakter.")
+    .optional()
+    .nullable(),
+  active: z.boolean().default(true),
+});
+
+export type CreateSubjectInput = z.infer<typeof createSubjectSchema>;
+
+export const updateSubjectSchema = z.object({
+  subjectId: z.string().uuid("ID mata pelajaran tidak valid."),
+  serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+  code: z
+    .string()
+    .trim()
+    .min(2, "Kode mata pelajaran minimal 2 karakter.")
+    .max(16, "Kode mata pelajaran maksimal 16 karakter.")
+    .transform((v) => v.toUpperCase()),
+  name: z
+    .string()
+    .trim()
+    .min(3, "Nama mata pelajaran minimal 3 karakter.")
+    .max(100, "Nama mata pelajaran maksimal 100 karakter."),
+  description: z
+    .string()
+    .trim()
+    .max(400, "Deskripsi maksimal 400 karakter.")
+    .optional()
+    .nullable(),
+  active: z.boolean().optional(),
+  reason: z
+    .string()
+    .trim()
+    .max(240, "Alasan maksimal 240 karakter.")
+    .optional()
+    .nullable(),
+});
+
+export type UpdateSubjectInput = z.infer<typeof updateSubjectSchema>;
+
+export const archiveSubjectSchema = z.object({
+  subjectId: z.string().uuid("ID mata pelajaran tidak valid."),
+  serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Alasan pengarsipan wajib diisi minimal 5 karakter.")
+    .max(240, "Alasan maksimal 240 karakter."),
+});
+
+export const VALID_DAYS_OF_WEEK = [
+  "Senin",
+  "Selasa",
+  "Rabu",
+  "Kamis",
+  "Jumat",
+  "Sabtu",
+  "Minggu",
+] as const;
+
+const hhmmSchema = z
+  .string()
+  .trim()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Format jam harus HH:MM (mis. 15:00).");
+
+export const createScheduleSchema = z
+  .object({
+    serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+    classId: z.string().uuid("Pilih kelas terlebih dahulu."),
+    subjectId: z.string().uuid("Pilih mata pelajaran terlebih dahulu."),
+    teacherId: z.string().uuid("Pilih pengajar terlebih dahulu."),
+    dayOfWeek: z.enum(VALID_DAYS_OF_WEEK, {
+      message: "Pilih hari pelaksanaan belajar.",
+    }),
+    startTime: hhmmSchema,
+    endTime: hhmmSchema,
+    location: z
+      .string()
+      .trim()
+      .max(120, "Lokasi maksimal 120 karakter.")
+      .optional()
+      .nullable(),
+  })
+  .refine((val) => val.endTime > val.startTime, {
+    path: ["endTime"],
+    message: "Jam selesai harus lebih lambat dari jam mulai.",
+  });
+
+export type CreateScheduleInput = z.infer<typeof createScheduleSchema>;
+
+export const updateScheduleSchema = z
+  .object({
+    scheduleId: z.string().uuid("ID jadwal tidak valid."),
+    serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+    classId: z.string().uuid("Pilih kelas terlebih dahulu."),
+    subjectId: z.string().uuid("Pilih mata pelajaran terlebih dahulu."),
+    teacherId: z.string().uuid("Pilih pengajar terlebih dahulu."),
+    dayOfWeek: z.enum(VALID_DAYS_OF_WEEK, {
+      message: "Pilih hari pelaksanaan belajar.",
+    }),
+    startTime: hhmmSchema,
+    endTime: hhmmSchema,
+    location: z
+      .string()
+      .trim()
+      .max(120, "Lokasi maksimal 120 karakter.")
+      .optional()
+      .nullable(),
+    active: z.boolean().optional(),
+    reason: z
+      .string()
+      .trim()
+      .max(240, "Alasan maksimal 240 karakter.")
+      .optional()
+      .nullable(),
+  })
+  .refine((val) => val.endTime > val.startTime, {
+    path: ["endTime"],
+    message: "Jam selesai harus lebih lambat dari jam mulai.",
+  });
+
+export type UpdateScheduleInput = z.infer<typeof updateScheduleSchema>;
+
+export const archiveScheduleSchema = z.object({
+  scheduleId: z.string().uuid("ID jadwal tidak valid."),
+  serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Alasan pengarsipan wajib diisi minimal 5 karakter.")
+    .max(240, "Alasan maksimal 240 karakter."),
+});

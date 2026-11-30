@@ -4,29 +4,41 @@ import type { SessionUser } from "@/server/auth/session";
 import {
   authorizeArchiveClass,
   authorizeCreateClass,
+  authorizeCreateSchedule,
   authorizeCreateTeacher,
   authorizeManageAcademicYears,
+  authorizeManageSubjects,
   authorizeUpdateClass,
+  authorizeUpdateSchedule,
   authorizeUpdateTeacher,
   canArchiveClass,
   canCreateClass,
+  canCreateSchedule,
   canCreateTeacher,
   canManageAcademicYears,
+  canManageSubjects,
   canReadClasses,
   canReadSchedules,
   canReadTeachers,
   canUpdateClass,
+  canUpdateSchedule,
   canUpdateTeacher,
 } from "./permissions/academic-policy";
 import {
   archiveClassSchema,
+  archiveScheduleSchema,
+  archiveSubjectSchema,
   createAcademicYearSchema,
   createClassSchema,
+  createScheduleSchema,
+  createSubjectSchema,
   createTeacherSchema,
   enrollStudentToClassSchema,
   manageCreateClassSchema,
   manageUpdateClassSchema,
   updateAcademicYearSchema,
+  updateScheduleSchema,
+  updateSubjectSchema,
   updateTeacherSchema,
 } from "./validators/academic-validator";
 
@@ -298,5 +310,115 @@ describe("Class CRUD — Validators & Policies", () => {
     expect(authorizeArchiveClass(archiveAdmin, OTHER_UNIT_ID).success).toBe(
       false
     );
+  });
+});
+
+describe("Subjects & Schedules CRUD — Validators & Policies", () => {
+  const schedCoordinator: SessionUser = {
+    ...coordinatorUser,
+    permissions: [
+      ...coordinatorUser.permissions,
+      "schedule.create",
+      "schedule.update",
+    ],
+  };
+
+  it("validates Subject schemas and enforces mandatory archive reason", () => {
+    const created = createSubjectSchema.safeParse({
+      serviceUnitId: UNIT_ID,
+      code: "mtk",
+      name: "Matematika Ceria",
+      description: "Latihan berhitung dan soal cerita.",
+    });
+    expect(created.success).toBe(true);
+    if (created.success) {
+      expect(created.data.code).toBe("MTK");
+    }
+
+    expect(
+      updateSubjectSchema.safeParse({
+        subjectId: YEAR_ID,
+        serviceUnitId: UNIT_ID,
+        code: "ENG",
+        name: "Bahasa Inggris Praktis",
+        active: true,
+      }).success
+    ).toBe(true);
+
+    expect(
+      archiveSubjectSchema.safeParse({
+        subjectId: YEAR_ID,
+        serviceUnitId: UNIT_ID,
+        reason: "ok",
+      }).success
+    ).toBe(false);
+
+    expect(
+      archiveSubjectSchema.safeParse({
+        subjectId: YEAR_ID,
+        serviceUnitId: UNIT_ID,
+        reason: "Materi digabung ke program literasi.",
+      }).success
+    ).toBe(true);
+  });
+
+  it("validates Schedule schemas (endTime > startTime) and RBAC scope", () => {
+    expect(
+      createScheduleSchema.safeParse({
+        serviceUnitId: UNIT_ID,
+        classId: YEAR_ID,
+        subjectId: ORG_ID,
+        teacherId: UNIT_ID,
+        dayOfWeek: "Sabtu",
+        startTime: "15:00",
+        endTime: "15:45",
+        location: "Ruang A",
+      }).success
+    ).toBe(true);
+
+    expect(
+      createScheduleSchema.safeParse({
+        serviceUnitId: UNIT_ID,
+        classId: YEAR_ID,
+        subjectId: ORG_ID,
+        teacherId: UNIT_ID,
+        dayOfWeek: "Sabtu",
+        startTime: "16:00",
+        endTime: "15:00",
+      }).success
+    ).toBe(false);
+
+    expect(
+      updateScheduleSchema.safeParse({
+        scheduleId: YEAR_ID,
+        serviceUnitId: UNIT_ID,
+        classId: YEAR_ID,
+        subjectId: ORG_ID,
+        teacherId: UNIT_ID,
+        dayOfWeek: "Sabtu",
+        startTime: "15:00",
+        endTime: "16:00",
+        active: true,
+      }).success
+    ).toBe(true);
+
+    expect(
+      archiveScheduleSchema.safeParse({
+        scheduleId: YEAR_ID,
+        serviceUnitId: UNIT_ID,
+        reason: "Jadwal dipindahkan ke sesi sore.",
+      }).success
+    ).toBe(true);
+
+    expect(canManageSubjects(schedCoordinator, UNIT_ID)).toBe(true);
+    expect(authorizeManageSubjects(schedCoordinator, UNIT_ID).success).toBe(true);
+    expect(canCreateSchedule(schedCoordinator, UNIT_ID)).toBe(true);
+    expect(canUpdateSchedule(schedCoordinator, UNIT_ID)).toBe(true);
+    expect(authorizeCreateSchedule(schedCoordinator, UNIT_ID).success).toBe(true);
+    expect(authorizeUpdateSchedule(schedCoordinator, OTHER_UNIT_ID).success).toBe(
+      false
+    );
+    expect(canCreateSchedule(teacherUser, UNIT_ID)).toBe(false);
+    expect(canManageSubjects(teacherUser, UNIT_ID)).toBe(false);
   });
 });

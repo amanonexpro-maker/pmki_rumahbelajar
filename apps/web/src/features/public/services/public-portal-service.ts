@@ -1,8 +1,12 @@
 import {
   getActiveAcademicYear,
   listClassesForServiceUnit,
+  listPublicActiveSchedulesForUnit,
+  listPublicActiveSubjectsForUnit,
   listPublicActiveTeachersForUnit,
   type ClassSummaryDTO,
+  type ManagedScheduleDTO,
+  type SubjectDTO,
 } from "@/features/academic";
 import { listPublicOptInIdentityProfiles } from "@/features/identity";
 import {
@@ -40,6 +44,8 @@ import type {
   PublicGalleryItemDTO,
   PublicNewsItemDTO,
   PublicPortalDataDTO,
+  PublicProgramItemDTO,
+  PublicScheduleSlotDTO,
 } from "../types/public-types";
 
 function formatIndonesianDate(isoDate: string | null): string {
@@ -406,6 +412,98 @@ export function extractUpcomingAgendas(
     }));
 }
 
+const PROGRAM_TONE_CYCLE: readonly PublicProgramItemDTO["accentTone"][] = [
+  "info",
+  "learning",
+  "success",
+  "activity",
+];
+
+function matchCanonicalProgram(
+  subject: SubjectDTO
+): PublicProgramItemDTO | undefined {
+  const code = subject.code.toUpperCase();
+  const lower = subject.name.toLowerCase();
+  if (code.includes("MTK") || lower.includes("matematika")) {
+    return PUBLIC_PROGRAMS_LIST.find((p) => p.id.includes("matematika"));
+  }
+  if (code.includes("ENG") || code.includes("ING") || lower.includes("inggris")) {
+    return PUBLIC_PROGRAMS_LIST.find((p) => p.id.includes("inggris"));
+  }
+  if (code.includes("KAR") || lower.includes("karakter")) {
+    return PUBLIC_PROGRAMS_LIST.find((p) => p.id.includes("karakter"));
+  }
+  if (code.includes("LIT") || code.includes("BAC") || lower.includes("membaca")) {
+    return PUBLIC_PROGRAMS_LIST.find((p) => p.id.includes("membaca"));
+  }
+  return undefined;
+}
+
+export function mapPublicSubjectsToPrograms(
+  dbSubjects: SubjectDTO[]
+): PublicProgramItemDTO[] {
+  if (dbSubjects.length === 0) return PUBLIC_PROGRAMS_LIST;
+
+  return dbSubjects.map((subj, idx) => {
+    const matched = matchCanonicalProgram(subj);
+    return {
+      id: matched?.id ?? slugify(`${subj.code}-${subj.name}`),
+      number: String(idx + 1).padStart(2, "0"),
+      title: subj.name,
+      description:
+        subj.description?.trim() ||
+        matched?.description ||
+        "Pendampingan belajar interaktif bersama pengajar relawan Rumah Belajar Griya Asih.",
+      highlights: matched?.highlights ?? [],
+      targetNote: matched?.targetNote ?? `Kode kurikulum ${subj.code}`,
+      accentTone:
+        matched?.accentTone ?? PROGRAM_TONE_CYCLE[idx % PROGRAM_TONE_CYCLE.length],
+      badgeText: matched?.badgeText,
+      storyHighlight: matched?.storyHighlight,
+    };
+  });
+}
+
+export function mapPublicSchedulesToSlots(
+  dbSchedules: ManagedScheduleDTO[]
+): {
+  slots: PublicScheduleSlotDTO[];
+  scheduleDay: string;
+  scheduleHours: string;
+} {
+  if (dbSchedules.length === 0) {
+    return {
+      slots: PUBLIC_SCHEDULE_SLOTS,
+      scheduleDay: CANONICAL_PUBLIC_COPY.scheduleDay,
+      scheduleHours: CANONICAL_PUBLIC_COPY.scheduleHours,
+    };
+  }
+
+  const uniqueDays = Array.from(new Set(dbSchedules.map((s) => s.dayOfWeek)));
+  const scheduleDay =
+    uniqueDays.length === 1
+      ? `Setiap hari ${uniqueDays[0]}`
+      : uniqueDays.join(" & ");
+
+  const sortedStarts = dbSchedules.map((s) => s.startTime).sort();
+  const sortedEnds = dbSchedules.map((s) => s.endTime).sort();
+  const earliest = sortedStarts[0]?.replace(":", ".") ?? "15.00";
+  const latest = sortedEnds[sortedEnds.length - 1]?.replace(":", ".") ?? "17.00";
+  const scheduleHours = `${earliest} – ${latest} WIB`;
+
+  const slots: PublicScheduleSlotDTO[] = dbSchedules.map((s, idx) => ({
+    time: `${s.dayOfWeek}, ${s.startTime.replace(":", ".")} – ${s.endTime.replace(":", ".")} WIB`,
+    activity: `${s.subjectName} — ${s.className}`,
+    description: `Didampingi ${s.teacherName}${s.location ? ` • ${s.location}` : ""}`,
+    tag: `Jenjang ${s.classCategory}`,
+    accentTone: (
+      ["primary", "info", "learning", "activity", "success"] as const
+    )[idx % 5],
+  }));
+
+  return { slots, scheduleDay, scheduleHours };
+}
+
 /**
  * Cross-Domain Public Portal Application Service (`11 §20–21`).
  * Fetches public data strictly through `organization`, `academic`, `students`,
@@ -417,8 +515,8 @@ export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
   let galleryQueryFailed = false;
   let publicationsQueryFailed = false;
   let resolvedServiceUnitId: string | undefined;
-  let resolvedServiceUnitName = "Rumah Belajar Griya Asih Lawang";
-  let resolvedOrganizationName = "PMKI Mupel Jawa Timur";
+  const resolvedServiceUnitName = "Rumah Belajar Griya Asih Lawang";
+  const resolvedOrganizationName = "PMKI Mupel Jawa Timur";
 
   const timeoutMs = process.env.VITEST ? 15000 : 2500;
   const withTimeout = <T,>(promise: Promise<T>, scope: string): Promise<T> =>
@@ -521,6 +619,7 @@ export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
     dbActiveTeachersRes,
     activeYearRes,
     studentCountsRes,
+    dbActiveSubjectsRes,
   ] = await Promise.allSettled([
     withTimeout(listPublicOptInIdentityProfiles(), "public identity profiles"),
     resolvedServiceUnitId
@@ -541,6 +640,12 @@ export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
           "public student counts"
         )
       : Promise.resolve(null),
+    resolvedServiceUnitId
+      ? withTimeout(
+          listPublicActiveSubjectsForUnit(resolvedServiceUnitId),
+          "public active subjects"
+        )
+      : Promise.resolve([]),
   ]);
 
   const publicProfiles =
@@ -552,16 +657,30 @@ export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
     activeYearRes.status === "fulfilled" ? activeYearRes.value : null;
   const studentCounts =
     studentCountsRes.status === "fulfilled" ? studentCountsRes.value : null;
+  const dbActiveSubjects =
+    dbActiveSubjectsRes.status === "fulfilled" ? dbActiveSubjectsRes.value : [];
 
-  const rawActiveClasses = resolvedServiceUnitId
-    ? await withTimeout(
-        listClassesForServiceUnit(
-          resolvedServiceUnitId,
-          activeAcademicYear?.id
-        ),
-        "public active classes"
-      ).catch(() => [])
-    : [];
+  const [rawActiveClasses, dbActiveSchedules] = resolvedServiceUnitId
+    ? await Promise.all([
+        withTimeout(
+          listClassesForServiceUnit(
+            resolvedServiceUnitId,
+            activeAcademicYear?.id
+          ),
+          "public active classes"
+        ).catch(() => []),
+        withTimeout(
+          listPublicActiveSchedulesForUnit(
+            resolvedServiceUnitId,
+            activeAcademicYear?.id
+          ),
+          "public active schedules"
+        ).catch(() => []),
+      ])
+    : [[], []];
+
+  const livePrograms = mapPublicSubjectsToPrograms(dbActiveSubjects);
+  const liveScheduleSummary = mapPublicSchedulesToSlots(dbActiveSchedules);
 
   const activeClasses = mapPublicActiveClasses(rawActiveClasses);
   const totalRemainingSeats = activeClasses.reduce(
@@ -635,8 +754,8 @@ export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
     activeAcademicYearName: activeAcademicYear?.name ?? null,
     locationFull: CANONICAL_PUBLIC_COPY.locationFull,
     subDistrictsLabel: CANONICAL_PUBLIC_COPY.subDistrictsLabel,
-    scheduleDay: CANONICAL_PUBLIC_COPY.scheduleDay,
-    scheduleHours: CANONICAL_PUBLIC_COPY.scheduleHours,
+    scheduleDay: liveScheduleSummary.scheduleDay,
+    scheduleHours: liveScheduleSummary.scheduleHours,
     heroHeadline: CANONICAL_PUBLIC_COPY.heroHeadline,
     heroSubheadline: CANONICAL_PUBLIC_COPY.heroSubheadline,
     missionHeadline: CANONICAL_PUBLIC_COPY.missionHeadline,
@@ -657,9 +776,9 @@ export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
     },
     activeClasses,
     upcomingAgendas,
-    programs: PUBLIC_PROGRAMS_LIST,
+    programs: livePrograms,
     gradeTargets: PUBLIC_GRADE_TARGETS,
-    scheduleSlots: PUBLIC_SCHEDULE_SLOTS,
+    scheduleSlots: liveScheduleSummary.slots,
     volunteerTeachers,
     coordinators: PUBLIC_COORDINATOR_CONTACTS,
     galleryItems,

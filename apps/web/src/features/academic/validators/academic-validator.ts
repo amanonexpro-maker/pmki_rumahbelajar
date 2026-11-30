@@ -34,3 +34,188 @@ export type EnrollStudentToClassInput = z.infer<
   typeof enrollStudentToClassSchema
 >;
 
+
+export const createTeacherSchema = z.object({
+  serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama pengajar minimal 2 karakter.")
+    .max(100, "Nama pengajar maksimal 100 karakter."),
+  phone: z
+    .string()
+    .trim()
+    .max(30, "Nomor telepon maksimal 30 karakter.")
+    .optional()
+    .nullable(),
+  email: z
+    .string()
+    .trim()
+    .email("Format email tidak valid.")
+    .max(120, "Email maksimal 120 karakter.")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  originSchool: z
+    .string()
+    .trim()
+    .max(120, "Asal sekolah atau instansi maksimal 120 karakter.")
+    .optional()
+    .nullable(),
+  isCoordinator: z.boolean().default(false),
+  userId: z.string().uuid().optional().nullable(),
+});
+
+export type CreateTeacherInput = z.infer<typeof createTeacherSchema>;
+
+export const updateTeacherSchema = z.object({
+  teacherId: z.string().uuid("ID pengajar tidak valid."),
+  serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama pengajar minimal 2 karakter.")
+    .max(100, "Nama pengajar maksimal 100 karakter."),
+  phone: z
+    .string()
+    .trim()
+    .max(30, "Nomor telepon maksimal 30 karakter.")
+    .optional()
+    .nullable(),
+  email: z
+    .string()
+    .trim()
+    .email("Format email tidak valid.")
+    .max(120, "Email maksimal 120 karakter.")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  originSchool: z
+    .string()
+    .trim()
+    .max(120, "Asal sekolah atau instansi maksimal 120 karakter.")
+    .optional()
+    .nullable(),
+  isCoordinator: z.boolean().default(false),
+  active: z.boolean().default(true),
+  userId: z.string().uuid().optional().nullable(),
+  reason: z
+    .string()
+    .trim()
+    .max(240, "Alasan maksimal 240 karakter.")
+    .optional()
+    .nullable(),
+});
+
+export type UpdateTeacherInput = z.infer<typeof updateTeacherSchema>;
+
+const isoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD.");
+
+export const createAcademicYearSchema = z
+  .object({
+    serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+    name: z
+      .string()
+      .trim()
+      .min(4, "Nama tahun ajaran minimal 4 karakter (mis. 2027/2028).")
+      .max(40, "Nama tahun ajaran maksimal 40 karakter."),
+    startDate: isoDateSchema,
+    endDate: isoDateSchema,
+    setActive: z.boolean().default(false),
+  })
+  .refine((val) => val.endDate > val.startDate, {
+    path: ["endDate"],
+    message: "Tanggal selesai harus setelah tanggal mulai.",
+  });
+
+export type CreateAcademicYearInput = z.infer<typeof createAcademicYearSchema>;
+
+export const updateAcademicYearSchema = z
+  .object({
+    academicYearId: z.string().uuid("ID tahun ajaran tidak valid."),
+    serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+    name: z
+      .string()
+      .trim()
+      .min(4, "Nama tahun ajaran minimal 4 karakter.")
+      .max(40, "Nama tahun ajaran maksimal 40 karakter."),
+    startDate: isoDateSchema,
+    endDate: isoDateSchema,
+  })
+  .refine((val) => val.endDate > val.startDate, {
+    path: ["endDate"],
+    message: "Tanggal selesai harus setelah tanggal mulai.",
+  });
+
+export type UpdateAcademicYearInput = z.infer<typeof updateAcademicYearSchema>;
+
+export const academicYearIdActionSchema = z.object({
+  academicYearId: z.string().uuid("ID tahun ajaran tidak valid."),
+  serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+});
+
+export const manageCreateClassSchema = z.object({
+  serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+  academicYearId: z.string().uuid("Tahun ajaran tidak valid."),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama kelas minimal 2 karakter.")
+    .max(80, "Nama kelas maksimal 80 karakter."),
+  category: z.enum(["TK", "SD", "SMP"], {
+    message: "Pilih jenjang TK, SD, atau SMP.",
+  }),
+  capacity: z.coerce
+    .number()
+    .int("Kapasitas harus bilangan bulat.")
+    .min(1, "Kapasitas minimal 1 peserta didik.")
+    .max(100, "Kapasitas maksimal 100 peserta didik."),
+  roomName: z
+    .string()
+    .trim()
+    .max(80, "Nama ruang maksimal 80 karakter.")
+    .optional()
+    .nullable(),
+  mainTeacherId: z.string().uuid().optional().nullable(),
+});
+
+export type ManageCreateClassInput = z.infer<typeof manageCreateClassSchema>;
+
+export const manageUpdateClassSchema = z.object({
+  classId: z.string().uuid("ID kelas tidak valid."),
+  serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama kelas minimal 2 karakter.")
+    .max(80, "Nama kelas maksimal 80 karakter."),
+  category: z.enum(["TK", "SD", "SMP"], {
+    message: "Pilih jenjang TK, SD, atau SMP.",
+  }),
+  capacity: z.coerce
+    .number()
+    .int("Kapasitas harus bilangan bulat.")
+    .min(1, "Kapasitas minimal 1 peserta didik.")
+    .max(100, "Kapasitas maksimal 100 peserta didik."),
+  roomName: z
+    .string()
+    .trim()
+    .max(80, "Nama ruang maksimal 80 karakter.")
+    .optional()
+    .nullable(),
+  mainTeacherId: z.string().uuid().optional().nullable(),
+});
+
+export type ManageUpdateClassInput = z.infer<typeof manageUpdateClassSchema>;
+
+export const archiveClassSchema = z.object({
+  classId: z.string().uuid("ID kelas tidak valid."),
+  serviceUnitId: z.string().uuid("Unit layanan tidak valid."),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Alasan pengarsipan wajib diisi minimal 5 karakter.")
+    .max(240, "Alasan maksimal 240 karakter."),
+});

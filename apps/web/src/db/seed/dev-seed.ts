@@ -157,7 +157,7 @@ const DEFAULT_ROLE_MATRIX: Record<string, string[]> = {
     "student.read", "student.create", "student.update", "student.verify", "student.archive",
     "guardian.read", "guardian.create", "guardian.update",
     "academic-year.read", "class.read", "class.create", "class.update",
-    "teacher.read", "schedule.read", "schedule.create", "schedule.update",
+    "teacher.read", "teacher.create", "teacher.update", "schedule.read", "schedule.create", "schedule.update",
     "attendance.read", "attendance.record", "attendance.update", "attendance.export",
     "development.read", "development.create", "development.update", "development.review",
     "consent.read", "consent.create", "consent.update", "consent.review",

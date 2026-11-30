@@ -104,7 +104,9 @@ export async function updateMyProfileAction(
   if (result.success) {
     revalidatePath("/workspace", "layout");
     revalidatePath("/workspace/profile");
+    revalidatePath("/workspace/academic");
     revalidatePath("/");
+    revalidatePath("/program");
   }
   return result;
 }

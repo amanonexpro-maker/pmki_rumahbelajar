@@ -16,9 +16,11 @@ export {
   updateMyProfileAction,
 } from "./actions/auth-actions";
 export {
+  getActiveUserNamesByIds,
   getIdentityUserStatusById,
   getMyProfileView,
   getUserNamesByIds,
+  listActiveUnitUsersWithProfile,
   listAllIdentityUsers,
   listPublicOptInIdentityProfiles,
   provisionIdentityUserViaAdminApi,
@@ -26,6 +28,7 @@ export {
   updateIdentityUserActiveState,
   updateMyAvatarUrl,
   type IdentityUserSummaryDTO,
+  type LinkableIdentityUserDTO,
   type MyProfilePermissionGroupDTO,
   type MyProfileViewDTO,
   type PublicOptInIdentityProfileDTO,

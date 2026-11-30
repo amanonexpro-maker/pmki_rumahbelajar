@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   academicYears,
@@ -107,29 +107,58 @@ export async function findClassesByUnit(
     .select()
     .from(classes)
     .where(and(...conditions))
-    .orderBy(classes.name);
+    .orderBy(desc(classes.active), asc(classes.name));
 
   if (classRows.length === 0) return [];
 
-  const mainTeachers = await db
-    .select({
-      classId: teacherAssignments.classId,
-      teacherName: teachers.name,
-    })
-    .from(teacherAssignments)
-    .innerJoin(teachers, eq(teacherAssignments.teacherId, teachers.id))
-    .where(eq(teacherAssignments.isMainTeacher, true));
+  const classIds = classRows.map((r) => r.id);
+
+  const [mainTeachers, enrollmentCounts] = await Promise.all([
+    db
+      .select({
+        classId: teacherAssignments.classId,
+        teacherName: teachers.name,
+      })
+      .from(teacherAssignments)
+      .innerJoin(teachers, eq(teacherAssignments.teacherId, teachers.id))
+      .where(
+        and(
+          inArray(teacherAssignments.classId, classIds),
+          eq(teacherAssignments.isMainTeacher, true),
+          eq(teachers.active, true),
+          isNull(teachers.archivedAt)
+        )
+      ),
+    db
+      .select({
+        classId: classEnrollments.classId,
+        total: count(),
+      })
+      .from(classEnrollments)
+      .where(
+        and(
+          inArray(classEnrollments.classId, classIds),
+          eq(classEnrollments.status, "ACTIVE"),
+          isNull(classEnrollments.archivedAt)
+        )
+      )
+      .groupBy(classEnrollments.classId),
+  ]);
 
   const mainTeacherByClass = new Map<string, string>();
   for (const mt of mainTeachers) {
     mainTeacherByClass.set(mt.classId, mt.teacherName);
   }
 
-  const summaries: ClassSummaryDTO[] = [];
-  for (const row of classRows) {
-    const enrolledCount = await countActiveEnrollmentsByClassId(row.id);
+  const enrolledByClass = new Map<string, number>();
+  for (const ec of enrollmentCounts) {
+    enrolledByClass.set(ec.classId, Number(ec.total ?? 0));
+  }
+
+  return classRows.map((row) => {
+    const enrolledCount = enrolledByClass.get(row.id) ?? 0;
     const remainingSeats = Math.max(0, row.capacity - enrolledCount);
-    summaries.push({
+    return {
       id: row.id,
       organizationId: row.organizationId,
       serviceUnitId: row.serviceUnitId,
@@ -144,10 +173,8 @@ export async function findClassesByUnit(
       roomName: row.roomName,
       mainTeacherName: mainTeacherByClass.get(row.id) ?? null,
       active: row.active,
-    });
-  }
-
-  return summaries;
+    };
+  });
 }
 
 export async function findSchedulesByClassId(

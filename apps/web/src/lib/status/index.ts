@@ -130,6 +130,9 @@ export type AuditEntityType =
   | "student"
   | "attendance_session"
   | "staff_attendance"
+  | "teacher"
+  | "academic_year"
+  | "class"
   | "development_note"
   | "consent"
   | "media_asset"
@@ -144,6 +147,9 @@ export const AUDIT_ENTITY_META: Record<AuditEntityType, { label: string }> = {
   student: { label: "Peserta didik" },
   attendance_session: { label: "Sesi kehadiran" },
   staff_attendance: { label: "Presensi tim pelayanan" },
+  teacher: { label: "Pengajar" },
+  academic_year: { label: "Tahun ajaran" },
+  class: { label: "Kelas" },
   development_note: { label: "Catatan perkembangan" },
   consent: { label: "Persetujuan wali" },
   media_asset: { label: "Dokumentasi" },

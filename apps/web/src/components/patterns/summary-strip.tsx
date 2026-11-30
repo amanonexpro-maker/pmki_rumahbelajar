@@ -10,6 +10,7 @@ export interface SummaryStripItem {
   value: React.ReactNode;
   context?: React.ReactNode;
   href?: string;
+  onClick?: () => void;
   badge?: React.ReactNode;
 }
 
@@ -62,7 +63,7 @@ export function SummaryStrip({
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {item.badge}
-                  {item.href && (
+                  {(item.href || item.onClick) && (
                     <Icon
                       icon={ICON_MAP.arrowUpRight}
                       size="sm"
@@ -92,6 +93,19 @@ export function SummaryStrip({
               >
                 {inner}
               </Link>
+            );
+          }
+
+          if (item.onClick) {
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.onClick}
+                className="min-w-0 w-full group block text-left rounded-card sm:rounded-control transition-colors hover:bg-surface-subtle/70 focus-ring cursor-pointer"
+              >
+                {inner}
+              </button>
             );
           }
 

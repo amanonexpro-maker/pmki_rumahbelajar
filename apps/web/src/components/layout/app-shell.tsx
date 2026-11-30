@@ -70,7 +70,7 @@ export const DEFAULT_WORKSPACE_NAV: SidebarNavGroup[] = [
         label: "Kelas & Pengajar",
         href: "/workspace/academic",
         icon: Building2,
-        requiredPermission: "unit.read",
+        requiredPermissions: ["class.read", "teacher.read"],
       },
     ],
   },
@@ -130,6 +130,7 @@ export interface AppShellProps {
   user?: WorkspaceHeaderUser;
   userPermissions?: string[];
   userPersona?: UserPersona;
+  academicYearLabel?: string;
   contentWidth?: ContainerWidth;
   headerRightSlot?: React.ReactNode;
   mobileFooterActionSlot?: React.ReactNode;
@@ -142,6 +143,7 @@ export function AppShell({
   user,
   userPermissions,
   userPersona,
+  academicYearLabel,
   contentWidth = "default",
   headerRightSlot,
   mobileFooterActionSlot,
@@ -186,6 +188,7 @@ export function AppShell({
         <div className="flex-1 flex flex-col min-w-0">
           <WorkspaceHeader
             currentViewLabel={currentViewLabel}
+            academicYearLabel={academicYearLabel}
             user={user}
           />
 

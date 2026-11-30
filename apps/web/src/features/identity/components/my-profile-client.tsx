@@ -127,6 +127,11 @@ function useMyProfileEditor(profile: MyProfileViewDTO, isOffline: boolean) {
     profile.avatarUrl
   );
   const [name, setName] = React.useState(profile.name);
+  const [phone, setPhone] = React.useState(profile.phone ?? "");
+  const [affiliation, setAffiliation] = React.useState(
+    profile.affiliation ?? ""
+  );
+  const [expertise, setExpertise] = React.useState(profile.expertise ?? "");
   const [publicBio, setPublicBio] = React.useState(profile.publicBio ?? "");
   const [showOnPublic, setShowOnPublic] = React.useState(profile.showOnPublic);
   const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
@@ -222,6 +227,9 @@ function useMyProfileEditor(profile: MyProfileViewDTO, isOffline: boolean) {
     try {
       const res = await updateMyProfileAction({
         name,
+        phone: phone.trim() || null,
+        affiliation: affiliation.trim() || null,
+        expertise: expertise.trim() || null,
         publicBio: publicBio.trim() || null,
         showOnPublic,
       });
@@ -245,6 +253,12 @@ function useMyProfileEditor(profile: MyProfileViewDTO, isOffline: boolean) {
     avatarUrl,
     name,
     setName,
+    phone,
+    setPhone,
+    affiliation,
+    setAffiliation,
+    expertise,
+    setExpertise,
     publicBio,
     setPublicBio,
     showOnPublic,
@@ -340,6 +354,12 @@ export function MyProfileClient({
       avatarUrl={ed.avatarUrl}
       name={ed.name}
       onNameChange={ed.setName}
+      phone={ed.phone}
+      onPhoneChange={ed.setPhone}
+      affiliation={ed.affiliation}
+      onAffiliationChange={ed.setAffiliation}
+      expertise={ed.expertise}
+      onExpertiseChange={ed.setExpertise}
       publicBio={ed.publicBio}
       onBioChange={ed.setPublicBio}
       showOnPublic={ed.showOnPublic}

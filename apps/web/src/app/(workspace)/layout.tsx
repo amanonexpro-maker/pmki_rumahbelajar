@@ -1,5 +1,6 @@
 import * as React from "react";
 import { AppShell } from "@/components/layout";
+import { getActiveAcademicYear } from "@/features/academic";
 import { ChangePasswordCard, LogoutButton } from "@/features/identity";
 import { getRoleLabel, type SystemRole } from "@/lib/status";
 import { requireSession } from "@/server/auth/session";
@@ -23,6 +24,10 @@ export default async function WorkspaceLayout({
   children: React.ReactNode;
 }) {
   const session = await requireSession();
+  const primaryUnitId = session.memberships[0]?.serviceUnitId;
+  const activeYear = primaryUnitId
+    ? await getActiveAcademicYear(primaryUnitId).catch(() => null)
+    : null;
 
   return (
     <AppShell
@@ -33,6 +38,7 @@ export default async function WorkspaceLayout({
       }}
       userPermissions={session.permissions}
       userPersona={session.persona}
+      academicYearLabel={activeYear ? `TA ${activeYear.name}` : undefined}
       headerRightSlot={<LogoutButton />}
       mobileFooterActionSlot={<LogoutButton showLabelOnMobile />}
       collapsedFooterActionSlot={<LogoutButton compact />}

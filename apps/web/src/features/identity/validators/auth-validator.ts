@@ -77,6 +77,24 @@ export const updateMyProfileSchema = z.object({
     .trim()
     .min(2, "Nama lengkap minimal 2 karakter.")
     .max(100, "Nama lengkap maksimal 100 karakter."),
+  phone: z
+    .string()
+    .trim()
+    .max(30, "Nomor telepon maksimal 30 karakter.")
+    .optional()
+    .nullable(),
+  affiliation: z
+    .string()
+    .trim()
+    .max(120, "Asal sekolah atau instansi maksimal 120 karakter.")
+    .optional()
+    .nullable(),
+  expertise: z
+    .string()
+    .trim()
+    .max(140, "Bidang keahlian maksimal 140 karakter.")
+    .optional()
+    .nullable(),
   publicBio: z
     .string()
     .trim()

@@ -1,6 +1,9 @@
 import { MAPS_LOCATION } from "@/config/site";
 import { recordAuditLog } from "@/features/audit";
-import { getUserNamesByIds } from "@/features/identity";
+import {
+  getActiveUserNamesByIds,
+  getUserNamesByIds,
+} from "@/features/identity";
 import {
   getServiceUnitGeofence,
   listActiveUserIdsForServiceUnit,
@@ -111,7 +114,10 @@ export async function getStaffAttendanceWorkspaceView(
     ])
   );
 
-  const nameMap = await getUserNamesByIds(allUserIds);
+  const [nameMap, activeUnitNameMap] = await Promise.all([
+    getUserNamesByIds(allUserIds),
+    getActiveUserNamesByIds(unitUserIds),
+  ]);
 
   const records = dateRows.map((row) => mapStaffAttendanceRow(row, nameMap));
   const resolvedMyTodayRow =
@@ -123,10 +129,10 @@ export async function getStaffAttendanceWorkspaceView(
     ? mapStaffAttendanceRow(resolvedMyTodayRow, nameMap)
     : null;
 
-  const unitMembers = unitUserIds
-    .map((id) => ({
+  const unitMembers = Array.from(activeUnitNameMap.entries())
+    .map(([id, name]) => ({
       userId: id,
-      name: nameMap.get(id) ?? "Anggota Tim",
+      name,
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "id"));
 

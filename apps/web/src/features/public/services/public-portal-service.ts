@@ -1,3 +1,4 @@
+import { listPublicActiveTeachersForUnit } from "@/features/academic";
 import { listPublicOptInIdentityProfiles } from "@/features/identity";
 import {
   listPublicGalleryMedia,
@@ -325,6 +326,7 @@ export async function getPublicArticleDetail(
 export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
   let rawGallery: MediaAssetDTO[] = [];
   let rawPublications: PublicationDTO[] = [];
+  let resolvedServiceUnitId: string | undefined;
 
   try {
     const timeoutMs = process.env.VITEST ? 15000 : 1500;
@@ -341,6 +343,7 @@ export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
       return null;
     });
     const serviceUnitId = pilotScope?.serviceUnitId;
+    resolvedServiceUnitId = serviceUnitId;
 
     const [galleryRes, pubRes] = await Promise.allSettled([
       Promise.race([
@@ -403,21 +406,64 @@ export async function getPublicPortalData(): Promise<PublicPortalDataDTO> {
     mappedNews.length > 0 ? mappedNews : CANONICAL_AUTHENTIC_PUBLICATIONS
   ).filter((post) => post.slug !== "sosialisasi-persiapan-ebta-sd-kelas-6");
 
-  const publicProfiles = await listPublicOptInIdentityProfiles().catch(
-    () => []
-  );
+  const [publicProfiles, dbActiveTeachers] = await Promise.all([
+    listPublicOptInIdentityProfiles().catch(() => []),
+    resolvedServiceUnitId
+      ? listPublicActiveTeachersForUnit(resolvedServiceUnitId).catch(() => [])
+      : Promise.resolve([]),
+  ]);
+
+  const profileById = new Map(publicProfiles.map((p) => [p.id, p]));
   const profileByName = new Map(
     publicProfiles.map((p) => [p.name.trim().toLowerCase(), p])
   );
-  const volunteerTeachers = PUBLIC_VOLUNTEER_TEACHERS.map((teacher) => {
-    const matched = profileByName.get(teacher.name.trim().toLowerCase());
-    if (!matched) return teacher;
-    return {
-      ...teacher,
-      avatarUrl: matched.avatarUrl,
-      publicBio: matched.publicBio,
-    };
-  });
+  const matchedProfileIds = new Set<string>();
+
+  const baseTeachers =
+    dbActiveTeachers.length > 0
+      ? dbActiveTeachers.map((t) => {
+          const matched =
+            (t.userId ? profileById.get(t.userId) : undefined) ??
+            profileByName.get(t.name.trim().toLowerCase());
+          if (matched) matchedProfileIds.add(matched.id);
+
+          return {
+            name: t.name,
+            originInstitution:
+              t.originSchool ??
+              matched?.affiliation ??
+              "Rumah Belajar Griya Asih Lawang",
+            focusRole:
+              matched?.expertise ??
+              (t.isCoordinator ? "Koordinator Pengajar" : "Pengajar Relawan"),
+            avatarUrl: matched?.avatarUrl ?? null,
+            publicBio: matched?.publicBio ?? null,
+          };
+        })
+      : PUBLIC_VOLUNTEER_TEACHERS.map((teacher) => {
+          const matched = profileByName.get(teacher.name.trim().toLowerCase());
+          if (!matched) return teacher;
+          matchedProfileIds.add(matched.id);
+          return {
+            ...teacher,
+            avatarUrl: matched.avatarUrl ?? teacher.avatarUrl,
+            publicBio: matched.publicBio ?? teacher.publicBio,
+            originInstitution: matched.affiliation ?? teacher.originInstitution,
+            focusRole: matched.expertise ?? teacher.focusRole,
+          };
+        });
+
+  const dynamicOptInMembers = publicProfiles
+    .filter((p) => !matchedProfileIds.has(p.id))
+    .map((p) => ({
+      name: p.name,
+      originInstitution: p.affiliation ?? "Rumah Belajar Griya Asih Lawang",
+      focusRole: p.expertise ?? "Tim Pelayanan",
+      avatarUrl: p.avatarUrl,
+      publicBio: p.publicBio,
+    }));
+
+  const volunteerTeachers = [...baseTeachers, ...dynamicOptInMembers];
 
   return {
     serviceUnitName: "Rumah Belajar Griya Asih Lawang",

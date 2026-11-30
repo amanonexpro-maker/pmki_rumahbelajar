@@ -30,7 +30,10 @@ export async function provisionNewPlatformUserAction(
   if (result.success) {
     revalidatePath("/workspace", "layout");
     revalidatePath("/workspace/administration");
+    revalidatePath("/workspace/academic");
     revalidatePath("/workspace/audit");
+    revalidatePath("/");
+    revalidatePath("/program");
   }
   return result;
 }
@@ -43,7 +46,10 @@ export async function updateUserRoleAssignmentsAction(
   if (result.success) {
     revalidatePath("/workspace", "layout");
     revalidatePath("/workspace/administration");
+    revalidatePath("/workspace/academic");
     revalidatePath("/workspace/audit");
+    revalidatePath("/");
+    revalidatePath("/program");
   }
   return result;
 }
@@ -56,7 +62,10 @@ export async function setPlatformUserActiveStateAction(
   if (result.success) {
     revalidatePath("/workspace", "layout");
     revalidatePath("/workspace/administration");
+    revalidatePath("/workspace/academic");
     revalidatePath("/workspace/audit");
+    revalidatePath("/");
+    revalidatePath("/program");
   }
   return result;
 }
@@ -69,7 +78,10 @@ export async function createCustomRoleAction(
   if (result.success) {
     revalidatePath("/workspace", "layout");
     revalidatePath("/workspace/administration");
+    revalidatePath("/workspace/academic");
     revalidatePath("/workspace/audit");
+    revalidatePath("/");
+    revalidatePath("/program");
   }
   return result;
 }
@@ -82,7 +94,10 @@ export async function updateCustomRoleAction(
   if (result.success) {
     revalidatePath("/workspace", "layout");
     revalidatePath("/workspace/administration");
+    revalidatePath("/workspace/academic");
     revalidatePath("/workspace/audit");
+    revalidatePath("/");
+    revalidatePath("/program");
   }
   return result;
 }
@@ -95,7 +110,10 @@ export async function deleteCustomRoleAction(
   if (result.success) {
     revalidatePath("/workspace", "layout");
     revalidatePath("/workspace/administration");
+    revalidatePath("/workspace/academic");
     revalidatePath("/workspace/audit");
+    revalidatePath("/");
+    revalidatePath("/program");
   }
   return result;
 }
@@ -114,7 +132,10 @@ export async function applyUserPermissionOverrideAction(
   if (result.success) {
     revalidatePath("/workspace", "layout");
     revalidatePath("/workspace/administration");
+    revalidatePath("/workspace/academic");
     revalidatePath("/workspace/audit");
+    revalidatePath("/");
+    revalidatePath("/program");
   }
   return result;
 }
@@ -134,7 +155,10 @@ export async function updateUserScopeAssignmentAction(
   if (result.success) {
     revalidatePath("/workspace", "layout");
     revalidatePath("/workspace/administration");
+    revalidatePath("/workspace/academic");
     revalidatePath("/workspace/audit");
+    revalidatePath("/");
+    revalidatePath("/program");
   }
   return result;
 }
@@ -164,7 +188,10 @@ export async function removeUserPermissionOverrideAction(
   if (result.success) {
     revalidatePath("/workspace", "layout");
     revalidatePath("/workspace/administration");
+    revalidatePath("/workspace/academic");
     revalidatePath("/workspace/audit");
+    revalidatePath("/");
+    revalidatePath("/program");
   }
   return result;
 }

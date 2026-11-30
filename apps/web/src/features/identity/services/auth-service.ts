@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { users } from "@/db/schema";
+import { syncTeacherByUserId } from "@/features/academic";
 import { getOrganizationScopeCatalog } from "@/features/organization";
 import { getRoleLabel, type SystemRole } from "@/lib/status";
 import type { SessionUser } from "@/server/auth/session";
@@ -223,6 +224,7 @@ export async function updateIdentityUserActiveState(params: {
     .update(users)
     .set({
       active: params.active,
+      ...(params.active ? {} : { showOnPublic: false }),
       updatedAt: new Date(),
       updatedBy: params.actorId,
     })
@@ -232,6 +234,12 @@ export async function updateIdentityUserActiveState(params: {
   if (!updated) {
     return fail("RESOURCE_NOT_FOUND", "Data pengguna tidak ditemukan.");
   }
+
+  await syncTeacherByUserId({
+    userId: params.userId,
+    active: params.active,
+    actorId: params.actorId,
+  });
 
   return ok({
     id: updated.id,
@@ -353,6 +361,9 @@ export interface MyProfileViewDTO {
   id: string;
   name: string;
   email: string;
+  phone: string | null;
+  affiliation: string | null;
+  expertise: string | null;
   avatarUrl: string | null;
   publicBio: string | null;
   showOnPublic: boolean;
@@ -431,6 +442,9 @@ export async function getMyProfileView(
     id: row.id,
     name: row.name,
     email: row.email,
+    phone: row.phone ?? null,
+    affiliation: row.affiliation ?? null,
+    expertise: row.expertise ?? null,
     avatarUrl: row.avatarUrl ?? null,
     publicBio: row.publicBio ?? null,
     showOnPublic: row.showOnPublic,
@@ -467,6 +481,9 @@ export async function updateMyProfile(
     .update(users)
     .set({
       name: input.name.trim(),
+      phone: input.phone?.trim() || null,
+      affiliation: input.affiliation?.trim() || null,
+      expertise: input.expertise?.trim() || null,
       publicBio: input.publicBio?.trim() || null,
       showOnPublic: input.showOnPublic,
       updatedAt: new Date(),
@@ -478,6 +495,14 @@ export async function updateMyProfile(
   if (!updated) {
     return fail("RESOURCE_NOT_FOUND", "Profil pengguna tidak ditemukan.");
   }
+
+  await syncTeacherByUserId({
+    userId: session.id,
+    name: input.name.trim(),
+    phone: input.phone?.trim() || null,
+    originSchool: input.affiliation?.trim() || null,
+    actorId: session.id,
+  });
 
   return ok({ updated: true });
 }
@@ -526,8 +551,14 @@ export interface PublicOptInIdentityProfileDTO {
   name: string;
   avatarUrl: string | null;
   publicBio: string | null;
+  affiliation: string | null;
+  expertise: string | null;
 }
 
+/**
+ * Returns ONLY active, non-archived users who explicitly opted in (`showOnPublic = true`).
+ * PRIVACY GUARD: Never selects or returns `phone` or `email`.
+ */
 export async function listPublicOptInIdentityProfiles(): Promise<
   PublicOptInIdentityProfileDTO[]
 > {
@@ -537,6 +568,8 @@ export async function listPublicOptInIdentityProfiles(): Promise<
       name: users.name,
       avatarUrl: users.avatarUrl,
       publicBio: users.publicBio,
+      affiliation: users.affiliation,
+      expertise: users.expertise,
     })
     .from(users)
     .where(
@@ -548,4 +581,58 @@ export async function listPublicOptInIdentityProfiles(): Promise<
     );
 
   return rows;
+}
+
+export async function getActiveUserNamesByIds(
+  userIds: string[]
+): Promise<Map<string, string>> {
+  const unique = Array.from(new Set(userIds.filter((id) => id.length > 0)));
+  if (unique.length === 0) return new Map();
+
+  const rows = await db
+    .select({ id: users.id, name: users.name })
+    .from(users)
+    .where(
+      and(
+        inArray(users.id, unique),
+        eq(users.active, true),
+        isNull(users.archivedAt)
+      )
+    );
+
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+export interface LinkableIdentityUserDTO {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  affiliation: string | null;
+}
+
+export async function listActiveUnitUsersWithProfile(
+  userIds: string[]
+): Promise<LinkableIdentityUserDTO[]> {
+  const unique = Array.from(new Set(userIds.filter((id) => id.length > 0)));
+  if (unique.length === 0) return [];
+
+  const rows = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      phone: users.phone,
+      affiliation: users.affiliation,
+    })
+    .from(users)
+    .where(
+      and(
+        inArray(users.id, unique),
+        eq(users.active, true),
+        isNull(users.archivedAt)
+      )
+    );
+
+  return rows.sort((a, b) => a.name.localeCompare(b.name, "id"));
 }

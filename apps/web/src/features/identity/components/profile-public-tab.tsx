@@ -19,6 +19,12 @@ export interface ProfilePublicTabProps {
   avatarUrl: string | null;
   name: string;
   onNameChange: (val: string) => void;
+  phone: string;
+  onPhoneChange: (val: string) => void;
+  affiliation: string;
+  onAffiliationChange: (val: string) => void;
+  expertise: string;
+  onExpertiseChange: (val: string) => void;
   publicBio: string;
   onBioChange: (val: string) => void;
   showOnPublic: boolean;
@@ -39,6 +45,12 @@ export function ProfilePublicTab({
   avatarUrl,
   name,
   onNameChange,
+  phone,
+  onPhoneChange,
+  affiliation,
+  onAffiliationChange,
+  expertise,
+  onExpertiseChange,
   publicBio,
   onBioChange,
   showOnPublic,
@@ -54,6 +66,9 @@ export function ProfilePublicTab({
   onSaveProfile,
 }: ProfilePublicTabProps) {
   const nameFieldId = React.useId();
+  const phoneFieldId = React.useId();
+  const affiliationFieldId = React.useId();
+  const expertiseFieldId = React.useId();
   const bioFieldId = React.useId();
   const publicToggleId = React.useId();
 
@@ -143,22 +158,81 @@ export function ProfilePublicTab({
         onSubmit={(e) => void onSaveProfile(e)}
         className="space-y-4 pt-4 border-t border-border-subtle"
       >
-        <div className="space-y-1">
-          <label
-            htmlFor={nameFieldId}
-            className="block text-xs font-medium text-foreground"
-          >
-            Nama tampilan *
-          </label>
-          <Input
-            id={nameFieldId}
-            required
-            minLength={2}
-            maxLength={100}
-            value={name}
-            onChange={(e) => onNameChange(e.target.value)}
-            disabled={savingProfile || isOffline}
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label
+              htmlFor={nameFieldId}
+              className="block text-xs font-medium text-foreground"
+            >
+              Nama tampilan *
+            </label>
+            <Input
+              id={nameFieldId}
+              required
+              minLength={2}
+              maxLength={100}
+              value={name}
+              onChange={(e) => onNameChange(e.target.value)}
+              disabled={savingProfile || isOffline}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label
+              htmlFor={phoneFieldId}
+              className="block text-xs font-medium text-foreground"
+            >
+              Nomor telepon / WhatsApp (internal)
+            </label>
+            <Input
+              id={phoneFieldId}
+              type="tel"
+              maxLength={30}
+              placeholder="Contoh: 0812-3456-7890"
+              value={phone}
+              onChange={(e) => onPhoneChange(e.target.value)}
+              disabled={savingProfile || isOffline}
+            />
+            <p className="text-[11px] text-muted-foreground">
+              Hanya untuk koordinasi internal, tidak ditampilkan ke publik.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label
+              htmlFor={affiliationFieldId}
+              className="block text-xs font-medium text-foreground"
+            >
+              Asal sekolah / instansi (opsional)
+            </label>
+            <Input
+              id={affiliationFieldId}
+              maxLength={120}
+              placeholder="Contoh: SD Katolik Lawang / SMPN 1 Lawang"
+              value={affiliation}
+              onChange={(e) => onAffiliationChange(e.target.value)}
+              disabled={savingProfile || isOffline}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label
+              htmlFor={expertiseFieldId}
+              className="block text-xs font-medium text-foreground"
+            >
+              Bidang keahlian / mata pelajaran (opsional)
+            </label>
+            <Input
+              id={expertiseFieldId}
+              maxLength={140}
+              placeholder="Contoh: Matematika, Bahasa Inggris, Literasi"
+              value={expertise}
+              onChange={(e) => onExpertiseChange(e.target.value)}
+              disabled={savingProfile || isOffline}
+            />
+          </div>
         </div>
 
         <div className="space-y-1">

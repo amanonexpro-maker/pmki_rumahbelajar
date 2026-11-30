@@ -2,10 +2,13 @@ import {
   getActiveAcademicYear,
   getClassLearningContext,
   listClassesForServiceUnit,
-  listTeachersForServiceUnit,
   resolveTeacherForActor,
 } from "@/features/academic";
-import { listAttendanceSessionHistory } from "@/features/attendance";
+import {
+  getStaffAttendanceWorkspaceView,
+  listAttendanceSessionHistory,
+  type StaffAttendanceItemDTO,
+} from "@/features/attendance";
 import { listAuditLogsForWorkspace } from "@/features/audit";
 import { countRevokedConsentsForDashboard } from "@/features/consent";
 import { listGovernanceReportsForWorkspace } from "@/features/governance";
@@ -74,6 +77,17 @@ export interface DashboardActionLinkDTO {
   href: string;
 }
 
+export interface DashboardStaffCheckInDTO {
+  serviceUnitId: string;
+  todayDate: string;
+  checkinRadiusMeters: number;
+  myTodayRecord: StaffAttendanceItemDTO | null;
+  canSelfCheckIn: boolean;
+  presentCount: number;
+  permittedCount: number;
+  totalMembers: number;
+}
+
 export interface ContextualDashboardViewModelDTO {
   userName: string;
   primaryRoleLabel: string;
@@ -83,6 +97,7 @@ export interface ContextualDashboardViewModelDTO {
   contextSummarySentence: string;
   primaryAction: DashboardActionLinkDTO | null;
   secondaryAction: DashboardActionLinkDTO | null;
+  staffCheckIn: DashboardStaffCheckInDTO | null;
   summaryMetrics: DashboardSummaryMetricDTO[];
   attentionItems: DashboardAttentionItemDTO[];
   upcomingSchedules: DashboardUpcomingScheduleDTO[];
@@ -97,8 +112,22 @@ export interface ContextualDashboardViewModelDTO {
   canViewAuditLog: boolean;
 }
 
+function getJakartaDateString(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
 export function getIndonesianTimeGreeting(now = new Date()): string {
-  const hour = now.getHours();
+  const hourStr = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
+    hour12: false,
+  }).format(now);
+  const hour = Number.parseInt(hourStr, 10) % 24;
   if (hour >= 4 && hour < 11) return "Selamat pagi";
   if (hour >= 11 && hour < 15) return "Selamat siang";
   if (hour >= 15 && hour < 19) return "Selamat sore";
@@ -113,25 +142,22 @@ function formatShortIndonesianDate(isoOrDate: string): string {
   });
 }
 
-function getRelativeDateGroupLabel(isoTimestamp: string, now = new Date()): string {
+function getRelativeDateGroupLabel(
+  isoTimestamp: string,
+  now = new Date()
+): string {
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) return "Terbaru";
 
-  const startOfToday = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  );
-  const startOfTarget = new Date(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate()
-  );
-  const diffDays = Math.round(
-    (startOfToday.getTime() - startOfTarget.getTime()) / (1000 * 60 * 60 * 24)
-  );
+  const todayYmd = getJakartaDateString(now);
+  const targetYmd = getJakartaDateString(date);
 
-  if (diffDays === 0) return "Hari ini";
+  if (todayYmd === targetYmd) return "Hari ini";
+
+  const todayMs = Date.parse(`${todayYmd}T00:00:00Z`);
+  const targetMs = Date.parse(`${targetYmd}T00:00:00Z`);
+  const diffDays = Math.round((todayMs - targetMs) / (1000 * 60 * 60 * 24));
+
   if (diffDays === 1) return "Kemarin";
   return formatShortIndonesianDate(isoTimestamp);
 }
@@ -183,6 +209,19 @@ function mapPrivacySafeActivityEntry(
         context: `Kehadiran · Oleh ${entry.actorName}`,
         tone: "primary",
       };
+    case "StaffAttendanceCheckedIn":
+    case "StaffAttendanceRecordedManually":
+      return {
+        id: entry.id,
+        dateGroup,
+        timeLabel,
+        title:
+          entry.action === "StaffAttendanceRecordedManually"
+            ? "Presensi tim pelayanan dicatat pengurus"
+            : "Presensi tim pelayanan tercatat",
+        context: `Tim Pelayanan · Oleh ${entry.actorName}`,
+        tone: "primary",
+      };
     case "DevelopmentNoteCreated":
     case "DevelopmentNoteUpdated":
       return {
@@ -226,6 +265,10 @@ function mapPrivacySafeActivityEntry(
         context: `Publikasi · Oleh ${entry.actorName}`,
         tone: "activity",
       };
+    case "ReportDraftCreated":
+    case "ReportDraftUpdated":
+    case "ReportDraftArchived":
+    case "ReportWorkflowTransitioned":
     case "ReportCreated":
     case "ReportStatusChanged":
     case "ReportApproved":
@@ -268,16 +311,14 @@ export async function buildContextualDashboardViewModel(
   const hasPerm = (perm: string) =>
     can(session, perm, serviceUnitId ? { serviceUnitId } : undefined);
 
-  // Chunk 1: Academic Context (Classes, Teachers, Active Academic Year, Schedules)
-  const [activeYear, classesList, teachersList, matchedTeacher] =
-    serviceUnitId
-      ? await Promise.all([
-          getActiveAcademicYear(serviceUnitId),
-          listClassesForServiceUnit(serviceUnitId),
-          listTeachersForServiceUnit(serviceUnitId),
-          resolveTeacherForActor(serviceUnitId, session.id),
-        ])
-      : [null, [], [], null];
+  // Chunk 1: Academic Context (Classes, Active Academic Year, Matched Teacher)
+  const [activeYear, classesList, matchedTeacher] = serviceUnitId
+    ? await Promise.all([
+        getActiveAcademicYear(serviceUnitId),
+        listClassesForServiceUnit(serviceUnitId),
+        resolveTeacherForActor(serviceUnitId, session.id),
+      ])
+    : [null, [], null];
 
   // Chunk 2: Class Learning Contexts, limited to four concurrent classes.
   const classContexts: Awaited<ReturnType<typeof getClassLearningContext>>[] = [];
@@ -288,22 +329,26 @@ export async function buildContextualDashboardViewModel(
     );
   }
 
-  // Chunk 3a: Operational Aggregates (Targeted students count, attendance history, governance reports)
-  const [studentCounts, attendanceResult, reportsResult] = await Promise.all([
-    hasPerm("student.read")
-      ? countStudentsForDashboard(session)
-      : Promise.resolve({
-          activeCount: 0,
-          pendingVerificationCount: 0,
-          verifiedAwaitingClassCount: 0,
-        }),
-    hasPerm("attendance.read") && serviceUnitId
-      ? listAttendanceSessionHistory(session, serviceUnitId)
-      : Promise.resolve(null),
-    hasPerm("report.read")
-      ? listGovernanceReportsForWorkspace(session)
-      : Promise.resolve(null),
-  ]);
+  // Chunk 3a: Operational Aggregates (Students, Student Attendance, Staff Attendance, Governance Reports)
+  const [studentCounts, attendanceResult, staffAttendanceRes, reportsResult] =
+    await Promise.all([
+      hasPerm("student.read")
+        ? countStudentsForDashboard(session)
+        : Promise.resolve({
+            activeCount: 0,
+            pendingVerificationCount: 0,
+            verifiedAwaitingClassCount: 0,
+          }),
+      hasPerm("attendance.read") && serviceUnitId
+        ? listAttendanceSessionHistory(session)
+        : Promise.resolve(null),
+      serviceUnitId
+        ? getStaffAttendanceWorkspaceView(session, { serviceUnitId })
+        : Promise.resolve(null),
+      hasPerm("report.read")
+        ? listGovernanceReportsForWorkspace(session)
+        : Promise.resolve(null),
+    ]);
 
   // Chunk 3b: Targeted Auxiliary Counts & Audit Feed (Zero loops, zero over-fetching, connection-pool safe <= 4)
   const [
@@ -337,8 +382,27 @@ export async function buildContextualDashboardViewModel(
     0
   );
 
-  const attendanceHistory =
+  const activeClassIds = new Set(classesList.map((c) => c.id));
+  const rawAttendanceHistory =
     attendanceResult && attendanceResult.success ? attendanceResult.data : [];
+  const attendanceHistory =
+    activeClassIds.size > 0
+      ? rawAttendanceHistory.filter((s) => activeClassIds.has(s.classId))
+      : rawAttendanceHistory;
+
+  const staffCheckIn: DashboardStaffCheckInDTO | null =
+    staffAttendanceRes && staffAttendanceRes.success
+      ? {
+          serviceUnitId: staffAttendanceRes.data.serviceUnitId,
+          todayDate: staffAttendanceRes.data.todayDate,
+          checkinRadiusMeters: staffAttendanceRes.data.checkinRadiusMeters,
+          myTodayRecord: staffAttendanceRes.data.myTodayRecord,
+          canSelfCheckIn: staffAttendanceRes.data.canSelfCheckIn,
+          presentCount: staffAttendanceRes.data.summary.presentCount,
+          permittedCount: staffAttendanceRes.data.summary.permittedCount,
+          totalMembers: staffAttendanceRes.data.summary.totalMembers,
+        }
+      : null;
 
   const latestSessionDate = attendanceHistory[0]?.sessionDate ?? null;
   const sessionsOnLatestDate = latestSessionDate
@@ -583,15 +647,8 @@ export async function buildContextualDashboardViewModel(
       id: "metric-classes",
       label: "Kelas aktif",
       value: classesList.length,
-      context: `Tahun ajaran ${activeYear?.name ?? "2026/2027"}`,
+      context: `Tahun ajaran ${activeYear?.name ?? "Aktif"}`,
       href: hasPerm("class.read") ? "/workspace/academic" : undefined,
-    },
-    {
-      id: "metric-teachers",
-      label: "Pengajar",
-      value: teachersList.length,
-      context: "Pendamping sesi belajar Sabtu",
-      href: hasPerm("teacher.read") ? "/workspace/academic" : undefined,
     },
     {
       id: "metric-attendance",
@@ -599,6 +656,17 @@ export async function buildContextualDashboardViewModel(
       value: averagePresentRate !== null ? `${averagePresentRate}%` : "—",
       context: `${attendanceHistory.length} sesi kelas tercatat`,
       href: hasPerm("attendance.read") ? "/workspace/attendance" : undefined,
+    },
+    {
+      id: "metric-staff-attendance",
+      label: "Tim pelayanan hari ini",
+      value: staffCheckIn
+        ? `${staffCheckIn.presentCount}/${staffCheckIn.totalMembers}`
+        : "—",
+      context: staffCheckIn
+        ? `${staffCheckIn.presentCount} hadir · ${staffCheckIn.permittedCount} izin`
+        : "Belum ada data unit",
+      href: staffCheckIn ? "/workspace/attendance?tab=staff" : undefined,
     },
   ];
 
@@ -736,11 +804,15 @@ export async function buildContextualDashboardViewModel(
     userName: session.name,
     primaryRoleLabel,
     greeting: getIndonesianTimeGreeting(now),
-    serviceUnitName: "Rumah Belajar Griya Asih Lawang",
-    academicYearName: activeYear?.name ?? "2026/2027",
+    serviceUnitName:
+      staffAttendanceRes && staffAttendanceRes.success
+        ? staffAttendanceRes.data.serviceUnitName
+        : "Rumah Belajar Griya Asih Lawang",
+    academicYearName: activeYear?.name ?? "Aktif",
     contextSummarySentence,
     primaryAction,
     secondaryAction,
+    staffCheckIn,
     summaryMetrics,
     attentionItems,
     upcomingSchedules,

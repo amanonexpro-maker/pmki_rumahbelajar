@@ -25,6 +25,7 @@ export {
   type DashboardActionLinkDTO,
   type DashboardActivityEntryDTO,
   type DashboardAttentionItemDTO,
+  type DashboardStaffCheckInDTO,
   type DashboardSummaryMetricDTO,
   type DashboardTone,
   type DashboardUpcomingScheduleDTO,

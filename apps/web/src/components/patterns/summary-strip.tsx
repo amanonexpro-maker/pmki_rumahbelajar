@@ -21,11 +21,11 @@ export interface SummaryStripProps {
 }
 
 export const summaryStripGridClass =
-  "flex overflow-x-auto snap-x snap-mandatory gap-3 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:gap-y-6 sm:gap-x-6 sm:divide-x sm:divide-border sm:pb-0";
+  "grid grid-cols-2 gap-3 sm:gap-y-6 sm:gap-x-6 lg:grid-cols-4 sm:divide-x sm:divide-border";
 
 /**
  * SummaryStrip (Fase 19 Step 2 - P3, W2, UI-UX §30).
- * Primitif strip ringkasan operasional dengan scroll-snap horizontal pada mobile (< 768px)
+ * Primitif strip ringkasan operasional dengan grid 2x2 pada mobile (< 640px)
  * dan grid berkolom dengan pembatas garis pada tablet/desktop (>= 640px).
  * Server-safe (komponen server murni).
  */
@@ -52,15 +52,15 @@ export function SummaryStrip({
           const inner = (
             <div
               className={cn(
-                "p-4 rounded-card border border-border-subtle bg-surface sm:border-0 sm:bg-transparent sm:p-0",
+                "h-full p-3.5 rounded-card border border-border-subtle bg-surface sm:border-0 sm:bg-transparent sm:p-0",
                 idx > 0 && "sm:pl-6"
               )}
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="type-h1 text-foreground tabular-nums tracking-tight">
+                <span className="text-xl sm:text-2xl font-bold text-foreground tabular-nums tracking-tight">
                   {item.value}
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   {item.badge}
                   {item.href && (
                     <Icon
@@ -72,11 +72,11 @@ export function SummaryStrip({
                   )}
                 </div>
               </div>
-              <p className="mt-1 text-sm font-semibold text-foreground">
+              <p className="mt-1 text-xs sm:text-sm font-semibold text-foreground leading-snug">
                 {item.label}
               </p>
               {item.context && (
-                <p className="mt-0.5 type-caption text-secondary-foreground">
+                <p className="mt-0.5 text-[11px] sm:text-xs text-secondary-foreground line-clamp-1 sm:line-clamp-none">
                   {item.context}
                 </p>
               )}
@@ -88,7 +88,7 @@ export function SummaryStrip({
               <Link
                 key={item.id}
                 href={item.href}
-                className="snap-start shrink-0 min-w-[78%] sm:min-w-0 group block text-left rounded-control transition-colors hover:bg-surface-subtle/70 focus-ring"
+                className="min-w-0 group block text-left rounded-card sm:rounded-control transition-colors hover:bg-surface-subtle/70 focus-ring"
               >
                 {inner}
               </Link>
@@ -96,10 +96,7 @@ export function SummaryStrip({
           }
 
           return (
-            <div
-              key={item.id}
-              className="snap-start shrink-0 min-w-[78%] sm:min-w-0"
-            >
+            <div key={item.id} className="min-w-0">
               {inner}
             </div>
           );
@@ -139,7 +136,7 @@ export function SummaryStripSkeleton({
         {Array.from({ length: count }).map((_, idx) => (
           <Skeleton
             key={idx}
-            className="min-w-[78%] sm:min-w-0 h-20 sm:h-16 rounded-card sm:rounded-none"
+            className="h-20 sm:h-16 rounded-card sm:rounded-none"
           />
         ))}
       </div>

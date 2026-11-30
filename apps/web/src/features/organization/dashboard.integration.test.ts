@@ -5,7 +5,10 @@ import { users } from "@/db/schema";
 import { resolveAccess } from "@/features/administration";
 import type { SessionUser } from "@/server/auth/session";
 import { measureServerOperation } from "@/server/monitoring/operational-telemetry";
-import { buildContextualDashboardViewModel } from "./index";
+import {
+  buildContextualDashboardViewModel,
+  getIndonesianTimeGreeting,
+} from "./index";
 
 async function loadSessionByEmail(email: string): Promise<SessionUser> {
   const [userRow] = await db
@@ -62,9 +65,28 @@ describe("Fase 10 Integration — Contextual Workspace Dashboard (UI-3) Role-Awa
     expect(metricLabels).toEqual([
       "Peserta didik terdaftar",
       "Kelas aktif",
-      "Pengajar",
       "Rata-rata kehadiran",
+      "Tim pelayanan hari ini",
     ]);
+
+    // Staff check-in data is populated for unit members
+    expect(teacherVm.staffCheckIn).not.toBeNull();
+    expect(teacherVm.staffCheckIn?.canSelfCheckIn).toBe(true);
+    expect(teacherVm.staffCheckIn?.checkinRadiusMeters).toBe(200);
+
+    // WIB greeting works regardless of server UTC timezone
+    expect(
+      getIndonesianTimeGreeting(new Date("2026-11-30T02:00:00Z"))
+    ).toBe("Selamat pagi"); // 09:00 WIB
+    expect(
+      getIndonesianTimeGreeting(new Date("2026-11-30T06:00:00Z"))
+    ).toBe("Selamat siang"); // 13:00 WIB
+    expect(
+      getIndonesianTimeGreeting(new Date("2026-11-30T10:00:00Z"))
+    ).toBe("Selamat sore"); // 17:00 WIB
+    expect(
+      getIndonesianTimeGreeting(new Date("2026-11-30T14:00:00Z"))
+    ).toBe("Selamat malam"); // 21:00 WIB
 
     // Teacher's assigned class (SD Kelas 2) should be flagged as isCurrentUserTeacher
     expect(

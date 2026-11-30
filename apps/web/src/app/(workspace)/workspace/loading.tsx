@@ -6,21 +6,23 @@ export function DashboardBodySkeleton() {
     <div
       aria-busy="true"
       aria-label="Memuat data operasional ruang kerja"
-      className="flex flex-col gap-8"
+      className="flex flex-col gap-6"
     >
-      {/* Operational Summary Strip Skeleton (Mobile snap scroll friendly via pattern) */}
+      {/* Staff Check-in Strip Skeleton */}
+      <Skeleton className="h-24 w-full rounded-card" />
+
+      {/* Operational Summary Strip Skeleton */}
       <SummaryStripSkeleton />
 
       {/* Attention & Schedule Columns Skeleton */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-6 space-y-3">
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-28 w-full rounded-card border-l-4 border-warning/40" />
-          <Skeleton className="h-28 w-full rounded-card border-l-4 border-warning/40" />
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-44 w-full rounded-card" />
         </div>
         <div className="lg:col-span-6 space-y-3">
-          <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-48 w-full rounded-card" />
+          <Skeleton className="h-6 w-36" />
+          <Skeleton className="h-44 w-full rounded-card" />
         </div>
       </div>
     </div>
@@ -35,7 +37,7 @@ export default function WorkspaceLoading() {
     <div
       aria-busy="true"
       aria-label="Memuat data ruang kerja"
-      className="flex flex-col gap-8"
+      className="flex flex-col gap-6"
     >
       {/* Orientation Header Skeleton */}
       <div className="space-y-3">
@@ -48,4 +50,3 @@ export default function WorkspaceLoading() {
     </div>
   );
 }
-
